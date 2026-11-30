@@ -433,23 +433,34 @@ function makemonst(lev) {
     lev = 12;
   }
 
-  if (lev < 5) {
-    x = monstlevel[lev - 1];
-    if (x == 0) x = 1;
-    tmp = rnd(x);
-  } else {
-    x = monstlevel[lev - 1] - monstlevel[lev - 4];
-    if (x == 0) x = 1;
-    tmp = rnd(x) + monstlevel[lev - 4];
-  }
+  const roll = () => {
+    let pick;
+    if (lev < 5) {
+      x = monstlevel[lev - 1];
+      if (x == 0) x = 1;
+      pick = rnd(x);
+    } else {
+      x = monstlevel[lev - 1] - monstlevel[lev - 4];
+      if (x == 0) x = 1;
+      pick = rnd(x) + monstlevel[lev - 4];
+    }
 
-  while (isGenocided(tmp) && tmp < monsterlist.length - 1)
-    tmp++; /* genocided? */
+    while (isGenocided(pick) && pick < monsterlist.length - 1)
+      pick++; /* genocided? */
+    return pick;
+  };
+  tmp = roll();
 
   if (ULARN && level < MAXLEVEL) {
     if (rnd(100) < 10) {
       tmp = LEMMING;
     }
+  }
+
+  /* Ularn 3D: a floor at its lemming cap gets another creature of this depth. */
+  if (ULARN && tmp == LEMMING && !lemmingRoom()) {
+    for (let tries = 0; tmp == LEMMING && tries < 20; tries++) tmp = roll();
+    if (tmp == LEMMING) tmp = GNOME;
   }
 
   return (tmp);

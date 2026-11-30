@@ -8,6 +8,7 @@ When shipping a product version, add a short entry here and on `/changelog/`, th
 
 - The game is the 1.3.19 build again, the version that played best; everything added in 1.3.20–1.8.4 is withdrawn
 - Online rooms, multiplayer, accounts and the shared leaderboard are gone — Ularn is fully offline, and scores stay on this device
+- Lemmings are as easy to hit as a kobold, and a floor never holds more than three, so they can no longer wall you in. They still breed up to that limit
 - Windows downloads keep the newer release pipeline: the link always serves the last completed build with a matching checksum
 
 ## 1.3.19 — Experience panel, flat caves, north camera, door facing

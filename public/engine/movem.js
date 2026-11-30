@@ -548,7 +548,7 @@ function mmove(sx, sy, dx, dy) {
 
   if (ULARN && monster.matches(LEMMING)) {
     /* 2% chance moving a lemming creates a new lemming in the old spot */
-    if (rnd(100) <= 2) {
+    if (rnd(100) <= 2 && lemmingRoom()) {
       setMonster(sx, sy, LEMMING);
     }
   }

@@ -70,6 +70,22 @@ function monsterAt(x, y) {
 
 
 
+/*
+ * Ularn 3D: lemmings still breed, but one floor holds at most three of them,
+ * so they can never wall the adventurer in.
+ */
+function lemmingRoom() {
+  const floor = LEVELS[level] && LEVELS[level].monsters;
+  if (!floor) return true;
+  let count = 0;
+  for (const column of floor)
+    for (const monster of column)
+      if (monster && monster.arg == LEMMING && ++count >= 3) return false;
+  return true;
+}
+
+
+
 function setMonster(x, y, monster, placement) {
   if (!inBounds(x, y)) {
     debug(`setMonster(): bad args`, x, y, monster);
@@ -787,7 +803,9 @@ function hitmonster(x, y) {
   var damage = 0;
   let hitMonster = false;
 
-  var hitSkill = monster.armorclass + player.LEVEL + player.DEXTERITY + player.WCLASS / 4 - 12;
+  /* Ularn 3D: lemmings saved under the old armor class use today's template. */
+  var armorclass = ULARN && monster.matches(LEMMING) ? monsterlist[LEMMING].armorclass : monster.armorclass;
+  var hitSkill = armorclass + player.LEVEL + player.DEXTERITY + player.WCLASS / 4 - 12;
 
   //console.log(`${hitSkill}, ${monster.armorclass}, ${player.LEVEL}, ${player.DEXTERITY}, ${player.WCLASS}, ${getDifficulty()}`);
 
@@ -869,7 +887,7 @@ function hitmonster(x, y) {
   }
 
   if (ULARN && monster.matches(LEMMING)) {
-    if (rnd(100) <= 40) createmonster(LEMMING);
+    if (rnd(100) <= 40 && lemmingRoom()) createmonster(LEMMING);
   }
 }
 
