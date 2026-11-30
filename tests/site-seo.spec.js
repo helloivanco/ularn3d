@@ -66,8 +66,8 @@ test("indexable pages expose unique metadata, headings and canonical URLs withou
 test("field guide, history, changelog, and optional Windows download are reachable through normal links", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#download-windows")).toHaveAttribute("href", "/downloads/Ularn.windows.exe");
-  expect(await page.locator("#download-windows").getAttribute("download")).toBeNull();
-  await expect(page.locator("#download-windows")).toContainText("Offline play");
+  await expect(page.locator("#download-windows")).not.toHaveAttribute("download", /.*/);
+  await expect(page.locator("#download-windows")).toContainText(new RegExp(`v${version}`));
   await expect(page.locator(".footer-version")).toContainText(`v${version}`);
   await expect(page.locator(".footer-version a")).toHaveAttribute("href", "/changelog/");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /What’s New/i })).toHaveAttribute(
@@ -78,28 +78,13 @@ test("field guide, history, changelog, and optional Windows download are reachab
   await expect(page.getByRole("link", { name: /full history and creators/i })).toHaveAttribute("href", "/about/#history");
   await page.goto("/play/");
   await expect(page.locator("#about-game")).toHaveAttribute("href", "/about/");
-  await expect(page.locator("#about-game")).toHaveText("About");
-  await expect(page.locator(".topbar #about-game")).toBeVisible();
-  await expect(page.getByRole("link", { name: "What’s New", exact: true })).toHaveAttribute("href", "/changelog/");
-  await expect(page.locator(".topbar #whats-new")).toBeVisible();
-  await expect(page.getByRole("link", { name: "History", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Verify download", exact: true })).toHaveAttribute("href", "/about/#verify-download");
-  await expect(page.getByRole("link", { name: /About & controls|History & creators|Site home/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "GitHub", exact: true })).toHaveAttribute("href", "https://github.com/helloivanco/ularn3d");
-  await expect(page.locator(".github-link")).toHaveAttribute("href", "https://github.com/helloivanco/ularn3d");
-  await expect(page.locator(".site-links .github-link svg")).toBeVisible();
-  const linkLefts = await page.locator(".site-links a").evaluateAll((els) =>
-    els.map((el) => el.getBoundingClientRect().left),
-  );
-  for (let index = 1; index < linkLefts.length; index += 1) {
-    expect(linkLefts[index]).toBeGreaterThan(linkLefts[index - 1]);
-  }
-  await expect(page.getByRole("link", { name: "Site home" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /What’s new/i })).toHaveAttribute("href", "/changelog/");
+  await expect(page.getByRole("link", { name: /History & creators/i })).toHaveAttribute("href", "/about/#history");
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/helloivanco/ularn3d");
   await expect(page.locator("#download-windows")).toHaveAttribute("href", "/downloads/Ularn.windows.exe");
-  expect(await page.locator("#download-windows").getAttribute("download")).toBeNull();
-  await expect(page.locator("#download-windows")).toContainText("Offline play");
-  await expect(page.locator(".site-version")).toHaveCount(0);
-  await expect(page.locator("#welcome")).not.toContainText("Time moves only when you do.");
+  await expect(page.locator("#download-windows")).not.toHaveAttribute("download", /.*/);
+  await expect(page.locator("#download-windows")).toContainText(new RegExp(`v${version}`));
+  await expect(page.locator(".site-version")).toHaveText(`v${version}`);
   await expect(page.locator("#begin")).toHaveAttribute("type", "submit");
   await page.goto("/about/");
   await expect(page.getByRole("link", { name: "Play in your browser" })).toHaveAttribute("href", "/play/");
@@ -109,8 +94,8 @@ test("field guide, history, changelog, and optional Windows download are reachab
   );
   const aboutDownload = page.locator('#windows a[href="/downloads/Ularn.windows.exe"]');
   await expect(aboutDownload).toBeVisible();
-  expect(await aboutDownload.getAttribute("download")).toBeNull();
-  await expect(aboutDownload).toContainText("Download for Windows");
+  await expect(aboutDownload).not.toHaveAttribute("download", /.*/);
+  await expect(aboutDownload).toContainText(new RegExp(`v${version}`));
   await expect(page.locator('a[href="/downloads/SHA256SUMS.txt"]')).toBeVisible();
   await expect(page.locator(".footer-version")).toContainText(`v${version}`);
   await expect(page.locator(".footer-version a")).toHaveAttribute("href", "/changelog/");
@@ -123,12 +108,12 @@ test("field guide, history, changelog, and optional Windows download are reachab
     "/changelog/",
   );
   await expect(page.locator(".site-nav a[href='/play/']").filter({ hasText: /^Play$/ })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Play", exact: true })).toHaveAttribute("href", "/play/");
+  await expect(page.locator(".site-nav .nav-cta[href='/play/']")).toContainText(/Play free/i);
   await expect(page.locator(".class-grid article")).toHaveCount(8);
   await expect(page.locator("#controls")).toContainText("F2");
   await expect(page.locator("#controls")).toContainText("F3");
   await expect(page.locator("#windows")).toContainText(/separate from browser saves/);
-  await expect(page.locator("#windows")).toContainText("Ularn-<version>.windows.exe");
+  await expect(page.locator("#windows")).toContainText(downloadName);
   await expect(page.locator("#history")).toBeVisible();
   await expect(page.getByText("Noah Morgan", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Phil Cordier", { exact: true }).first()).toBeVisible();
@@ -224,7 +209,7 @@ test("deployed utility pages stay out of search and unknown routes are real 404s
   expect(missing.status()).toBe(404);
 });
 
-test("Vercel download and checksum follow the last fully published Windows release", async () => {
+test("vercel download follows the last completed Windows release", async () => {
   const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
   expect(vercel.headers.flatMap(entry => entry.headers).some(header => header.key === "Content-Disposition")).toBe(false);
   const exeRedirect = vercel.redirects.find((entry) => entry.source === "/downloads/Ularn.windows.exe");

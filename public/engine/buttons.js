@@ -784,11 +784,7 @@ function movementButtons() {
 function canMoveButton(x, y) {
   if (blocking_callback === getdirectioninput) return true;
   var item = itemAt(x, y);
-  if (!item) return false;
-  if (player.WTW != 0) return true;
-  if (item.matches(OWALL) || item.matches(OCLOSEDDOOR)) return false;
-  if (closedDoorBlocksDiagonal(player.x, player.y, x, y)) return false;
-  return true;
+  return (item && (player.WTW != 0 || !item.matches(OWALL) && !item.matches(OCLOSEDDOOR)));
 }
 
 function startRun() {

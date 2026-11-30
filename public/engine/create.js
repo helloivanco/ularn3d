@@ -14,103 +14,6 @@
 
 let STARTED_LEVEL_CREATION = false;
 
-/*
- * Ularn create.c artifact rolls. rnd(n) is 1..n, so a threshold of 8 is 7/120.
- * 1.3.29 changes six named rates. Every other artifact stays at threshold 8.
- *
- * Brass lamp: 6/120 = 5%. Threshold 7.
- * Sword of slashing: requested 7.333% is not on a 1–120 roll; nearest is 9/120 = 7.5%. Threshold 10.
- * Elven chain: requested 8.133%; nearest is 10/120 = 8.333%. Threshold 11.
- * Orb of enlightenment: requested 8.233%; nearest is 10/120 = 8.333%. Threshold 11.
- *
- * Slayer and the staff of power keep rnd(100) > (gate - (depth - 10)).
- * That is one point per depth. A higher gate removes that many points at every depth.
- * Slayer gate 90 is the old gate 85 minus 5 points. Staff gate 87 is the old gate 85 minus 2 points.
- * Slayer still starts at depth 10. The staff still starts at depth 8.
- */
-const ULARN_ARTIFACT_SIDES = 120;
-const ULARN_ARTIFACT_UNDER = 8;
-const ULARN_BRASS_LAMP_UNDER = 7;
-const ULARN_SLASHING_UNDER = 10;
-const ULARN_ELVEN_CHAIN_UNDER = 11;
-const ULARN_ORB_UNDER = 11;
-const ULARN_SLAYER_GATE = 90;
-const ULARN_STAFF_GATE = 87;
-
-/* Door provenance for this level: "canned" | "treasure-room" | "repair". */
-let levelFromCanned = false;
-let doorProvenance = new Map();
-let treasureRoomDoors = [];
-/* Doors and passages added to join a sealed room or hallway to the start. */
-let repairLinks = 0;
-
-/* Procedural carve origin. Canned charts do not set this. */
-let eatAnchor = null;
-let eatSeeds = [];
-/* Treasure rooms whose single door joined the carve. Loot waits until then. */
-let pendingTreasureRooms = [];
-/* Volcano open-rect monsters rolled during makemaze, placed only after the carve connects. */
-let pendingVolcanoMons = [];
-/* A treasure room whose door could not join the carved network. */
-let levelStructureRejected = false;
-/* Empty tiles that may receive stairs, monsters, and items. Null outside generation. */
-let placementNetwork = null;
-/* null | "procedural" | "canned" — tests pin a source; the game leaves this null. */
-let forceMazeSource = null;
-/* Start cell for this attempt. Cleared when that tile stops being floor. */
-let levelEntry = null;
-/* Last attempt, for the connectivity audit. */
-let lastLevelGen = null;
-
-const LEVEL_GEN_ATTEMPT_CAP = 48;
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function drawLevelSeed() {
-  // One stream: the recorded per-level seed is drawn from the game RNG,
-  // and generation keeps consuming that same stream (no second generator).
-  if (ENGINE_HOST && ENGINE_HOST.singleStream && typeof ENGINE_HOST.random === "function") {
-    return (Math.floor(ENGINE_HOST.random() * 0xffffffff) >>> 0) || 1;
-  }
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    if (buf[0]) return buf[0];
-  }
-  return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
-}
-
-function beginLevelAttempt(seed) {
-  const chosen = (seed >>> 0) || 1;
-  if (ENGINE_HOST && ENGINE_HOST.singleStream) return chosen;
-  setLevelRng(mulberry32(chosen));
-  return chosen;
-}
-
-function endLevelAttempt() {
-  setLevelRng(null);
-  placementNetwork = null;
-}
-
-function resetDeferredPopulation() {
-  eatAnchor = null;
-  eatSeeds = [];
-  pendingTreasureRooms = [];
-  pendingVolcanoMons = [];
-  levelStructureRejected = false;
-  placementNetwork = null;
-  repairLinks = 0;
-  levelEntry = null;
-}
-
 function newcavelevel(depth) {
 
   STARTED_LEVEL_CREATION = true;
@@ -138,23 +41,32 @@ function newcavelevel(depth) {
     return;
   }
 
-  /*
-   * Build the level and keep it only when every playable tile is on the
-   * player's network. A sealed room is joined by a real door or passage,
-   * or it is not left on the map. Retries are bounded. The fallback still
-   * has to be walkable.
-   */
-  const built = generateFreshLevel(depth);
-  if (!built.ok) {
-    const r = built.report || {};
-    const line =
-      `Ularn level generation failed depth=${depth} seed=${built.seed} attempts=${built.attempts} ` +
-      `walkable=${r.walkable} reachable=${r.reachable} unreachable=${r.unreachable}`;
-    console.warn(line);
-    debug(line);
+  /* Prefer reject/regenerate of the maze shell; place objects once on a good shell. */
+  let structured = false;
+  for (let attempt = 0; attempt < 16 && !structured; attempt++) {
+    initNewLevel(depth);
+    makemaze(depth);
+    sanitizeMazeDoors();
+    ensureMazeConnectivity();
+    updateWalls();
+    structured = mazeStructureOk(depth);
+  }
+  if (!structured) {
+    sanitizeMazeDoors();
+    ensureMazeConnectivity();
+    updateWalls();
   }
 
-  alignPlayerToProgression(depth);
+  makeobject(depth);
+  ensureSpecialLevelArtifacts(depth);
+  ensureLevelStairs(depth);
+  if (!levelTraversalOk(depth)) {
+    sanitizeMazeDoors();
+    ensureMazeConnectivity();
+    ensureLevelStairs(depth);
+  }
+
+  sethp(true);
   positionplayer(player.x, player.y, true);
 
   if (GOTW) {
@@ -244,12 +156,66 @@ function isOpenMazeTile(x, y) {
   return item && !item.matches(OWALL) && !item.matches(OCLOSEDDOOR);
 }
 
-/* Classic Ularn exit is column 33 on the south border. Do not carve a path. */
+/* D1's town exit sits on the south border. Square rooms no longer span that
+   edge, so carve a guaranteed approach from the maze after generation. */
 function placeHomeEntrance() {
-  const x = 33 < MAXX - 1 ? 33 : homeEntranceX();
+  const x = homeEntranceX();
   const y = homeEntranceY();
+  const ax = x;
+  const ay = y - 1;
   setItem(x, y, OHOMEENTRANCE);
   setMonster(x, y, null);
+  if (inBounds(ax, ay) && !isOpenMazeTile(ax, ay)) {
+    setItem(ax, ay, OEMPTY);
+    setMonster(ax, ay, null);
+  }
+
+  const reachesMaze = () => {
+    const seen = new Set([`${ax},${ay}`]);
+    const q = [[ax, ay]];
+    while (q.length) {
+      const [cx, cy] = q.shift();
+      if (!(cx === ax && cy === ay) && !(cx === x && cy === y) && cy < MAXY - 1)
+        return true;
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const nx = cx + dx,
+          ny = cy + dy,
+          key = `${nx},${ny}`;
+        if (seen.has(key) || !isOpenMazeTile(nx, ny)) continue;
+        seen.add(key);
+        q.push([nx, ny]);
+      }
+    }
+    return false;
+  };
+
+  if (reachesMaze()) return;
+
+  let tx = 1,
+    ty = 1,
+    best = Infinity;
+  for (let j = 1; j < MAXY - 1; j++) {
+    for (let i = 1; i < MAXX - 1; i++) {
+      if (i === ax && j === ay) continue;
+      if (!isOpenMazeTile(i, j)) continue;
+      const d = Math.abs(i - ax) + Math.abs(j - ay);
+      if (d < best) {
+        best = d;
+        tx = i;
+        ty = j;
+      }
+    }
+  }
+  let cx = ax,
+    cy = ay;
+  while (cx !== tx || cy !== ty) {
+    if (cx !== tx) cx += Math.sign(tx - cx);
+    else cy += Math.sign(ty - cy);
+    if (itemAt(cx, cy).matches(OWALL)) {
+      setItem(cx, cy, OEMPTY);
+      setMonster(cx, cy, null);
+    }
+  }
 }
 
 function inTown(x, y) {
@@ -308,7 +274,6 @@ function cannedlevel(depth) {
   if (!cannedMazeFits(loaded)) return false;
   var canned = loaded.maze;
   var isTreasure = !!loaded.treasure;
-  levelFromCanned = true;
   beginLevelLootSet();
 
   var pt = 0;
@@ -321,7 +286,6 @@ function cannedlevel(depth) {
           break;
         case 'D':
           setItem(x, y, createObject(OCLOSEDDOOR, rnd(30)));
-          noteDoor(x, y, "canned");
           break;
         case '-':
           setItem(x, y, isTreasure
@@ -455,132 +419,10 @@ function createDepthLoot(depth) {
 
 
 
-/*
- * One cave attempt: maze, original rooms, original doors, then a reachability
- * repair. Stairs, monsters, and items are placed only after the floor is one
- * network. Canned charts keep their rooms; a sealed room gets a door.
- */
-function finishLevelPopulation(depth) {
-  placementNetwork = networkFromStart(depth);
-  placeLevelStairs(depth);
-  ensureSpecialLevelArtifacts(depth);
-  placeDeferredMonsters(depth);
-  placeDeferredTreasureLoot(depth);
-  makeobject(depth);
-  enforceDoorProvenance();
-  updateWalls();
-  /* Placement does not seal a passage. Repair again if a door was rejected. */
-  repairPlayableRegions(depth);
-  enforceDoorProvenance();
-  updateWalls();
-}
-
-function generateFreshLevel(depth) {
-  let playable = false;
-  let seed = 0;
-  let report = null;
-  let attempts = 0;
-  let populated = false;
-
-  for (let attempt = 1; attempt <= LEVEL_GEN_ATTEMPT_CAP && !playable; attempt++) {
-    attempts = attempt;
-    populated = false;
-    seed = beginLevelAttempt(drawLevelSeed());
-    try {
-      initNewLevel(depth);
-      resetLevelDoorBook();
-      resetDeferredPopulation();
-
-      if (depth === 0) {
-        makemaze(depth);
-        makeobject(depth);
-        playable = true;
-        populated = true;
-        report = { walkable: 0, reachable: 0, unreachable: 0, stairs: 0, unreachableStairs: 0, unreachablePopulated: 0, doors: 0, invalidDoors: 0 };
-        break;
-      }
-
-      /* 1–2. eat() or a canned chart, original rooms, legitimate doors. */
-      makemaze(depth);
-      enforceDoorProvenance();
-
-      /* 3–5. Join sealed rooms, then require one player network. */
-      repairPlayableRegions(depth);
-      report = walkableReport(depth);
-      const structureOk = report.unreachable === 0 && !levelStructureRejected;
-      if (!structureOk) continue;
-
-      /* 6–9. Stairs and population only on the reachable floor. */
-      finishLevelPopulation(depth);
-      populated = true;
-
-      /* 10. Stairs, monsters, items, and every other playable tile. */
-      report = walkableReport(depth);
-      playable = levelTraversalOk(depth) && contentReachable(depth, report);
-    } finally {
-      endLevelAttempt();
-    }
-  }
-
-  if (!playable && depth !== 0) {
-    seed = beginLevelAttempt((seed >>> 0) || 1);
-    try {
-      if (!populated) {
-        repairPlayableRegions(depth);
-        eraseUnreachablePlayable(depth, false);
-        finishLevelPopulation(depth);
-        populated = true;
-      } else {
-        repairPlayableRegions(depth);
-        eraseUnreachablePlayable(depth, false);
-        enforceDoorProvenance();
-        updateWalls();
-      }
-      report = walkableReport(depth);
-      if (report.unreachable !== 0 || report.unreachablePopulated !== 0 || report.unreachableStairs !== 0) {
-        eraseUnreachablePlayable(depth, true);
-        placementNetwork = networkFromStart(depth);
-        placeLevelStairs(depth);
-        ensureSpecialLevelArtifacts(depth);
-        enforceDoorProvenance();
-        updateWalls();
-        repairPlayableRegions(depth);
-        enforceDoorProvenance();
-        updateWalls();
-      }
-      report = walkableReport(depth);
-      playable = levelTraversalOk(depth) && contentReachable(depth, report);
-    } finally {
-      endLevelAttempt();
-    }
-  }
-
-  lastLevelGen = {
-    ok: playable,
-    depth,
-    seed,
-    attempts,
-    canned: levelFromCanned,
-    repairLinks,
-    report,
-  };
-  return lastLevelGen;
-}
-
 /* subroutine to make the caverns for a given level. only walls are made */
 function makemaze(k) {
-  pendingTreasureRooms = [];
-  pendingVolcanoMons = [];
-  levelStructureRejected = false;
-  eatAnchor = null;
-  eatSeeds = [];
-
   let useCanned = false;
-  if (forceMazeSource === "procedural") {
-    useCanned = false;
-  } else if (forceMazeSource === "canned") {
-    useCanned = k > 0;
-  } else if (k == DBOTTOM || k == VBOTTOM) {
+  if (k == DBOTTOM || k == VBOTTOM) {
     useCanned = true;
   }
   else if (k > 1) {
@@ -592,9 +434,8 @@ function makemaze(k) {
     }
   }
 
-  if (useCanned && cannedMapsAvailable() && cannedlevel(k)) {
+  if (useCanned && COMMON_MAZES[0]?.length === MAXX * MAXY && cannedlevel(k)) {
     if (k == 1) placeHomeEntrance();
-    levelEntry = null;
     return;
   }
 
@@ -604,9 +445,10 @@ function makemaze(k) {
   }
 
   /*
-   * Ularn create.c makemaze: walls, eat(), the original open rectangles,
-   * then one east-west clearing. No north-south spine and no density sculpt.
-   * Doors are not carved here.
+   * Classic Ularn caverns (restored from first-commit eat() + 57×20 adaptation
+   * in 1.3.16): recursive 2-step maze eat, a few open chambers, then a full
+   * east-west run and north-south crossing so the walkable graph stays one
+   * piece. Doors come only from treasure rooms / canned maps — never scattered.
    */
   for (let i = 0; i < MAXY; i++) {
     for (let j = 0; j < MAXX; j++) {
@@ -615,58 +457,42 @@ function makemaze(k) {
   }
 
   eat(1, 1);
-  rememberEatAnchor();
 
-  /* Open spaces — not on dungeon bottom or volcano bottom (those are canned). */
-  if (k != DBOTTOM && k != VBOTTOM) {
-    const tmp2 = rnd(3) + 3;
-    for (let tmp = 0; tmp < tmp2; tmp++) {
-      const my = rnd(11) + 2;
-      const myl = my - rnd(2);
-      const myh = my + rnd(2);
-      let mx;
-      let mxl;
-      let mxh;
-      let mon = null;
-      if (k <= DBOTTOM) {
-        mx = rnd(44) + 5;
-        mxl = mx - rnd(4);
-        mxh = mx + rnd(12) + 3;
-      } else {
-        mx = rnd(60) + 3;
-        mxl = mx - rnd(2);
-        mxh = mx + rnd(2);
-        mon = makemonst(k);
+  /* Wide, short rooms that fill a 57×20 floor (classic open chambers). */
+  let tmp2 = rnd(3) + 3;
+  for (let tmp = 0; tmp < tmp2; tmp++) {
+    const xspan = rnd(8) + 6;
+    const yspan = rnd(3) + 3;
+    const mx = rnd(Math.max(4, MAXX - xspan - 3)) + 2;
+    const my = rnd(Math.max(3, MAXY - yspan - 3)) + 2;
+    const mon = k >= MAXLEVEL ? makemonst(k) : null;
+    for (let i = mx; i < mx + xspan && i < MAXX - 1; i++)
+      for (let j = my; j < my + yspan && j < MAXY - 1; j++) {
+        setItem(i, j, OEMPTY);
+        setMonster(i, j, mon);
       }
-      paintOpenRect(mxl, mxh, myl, myh, mon);
-    }
-    /* D1 keeps this clearing on the row beside the south exit (column 33). */
-    const row = k === 1 ? MAXY - 2 : rnd(MAXY - 2);
-    for (let i = 1; i < MAXX - 1; i++) {
-      setItem(i, row, OEMPTY);
-      setMonster(i, row, null);
-    }
   }
+
+  /* Classic connectivity spine: full-width EW run + NS crossing. */
+  const cy = rnd(Math.max(4, MAXY - 6)) + 3;
+  for (let i = 1; i < MAXX - 1; i++) setItem(i, cy, OEMPTY);
+  const cx = rnd(MAXX - 6) + 3;
+  for (let j = 1; j < MAXY - 1; j++) setItem(cx, j, OEMPTY);
 
   if (k > (ULARN ? 4 : 1)) {
     treasureroom(k);
   }
 
   if (k == 1) placeHomeEntrance();
-  levelEntry = null;
 }
 
-/* Walkable network: walls block; closed doors count (the player can open them). */
+/* True walkable network: walls block; closed doors count (player can open). */
 function isNetworkTile(x, y) {
   if (!inBounds(x, y)) return false;
   const item = itemAt(x, y);
   return !!(item && !item.matches(OWALL));
 }
 
-/*
- * Orthogonal flood. Teleport landings (1.3.28) still use this and do not
- * treat a diagonal touch as a connection.
- */
 function floodNetworkFrom(sx, sy, seen) {
   if (!isNetworkTile(sx, sy) || seen.has(`${sx},${sy}`)) return;
   const q = [[sx, sy]];
@@ -684,45 +510,6 @@ function floodNetworkFrom(sx, sy, seen) {
   }
 }
 
-/*
- * Real movement. Orthogonal steps cross open floor and a closed door the
- * player can open. Diagonal steps match moveplayer: a closed door on either
- * corner blocks the cut. Walls are never steps.
- */
-function playerCanStep(x, y, nx, ny) {
-  if (!isNetworkTile(nx, ny)) return false;
-  const dx = nx - x;
-  const dy = ny - y;
-  if (dx === 0 && dy === 0) return false;
-  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return false;
-  if (dx === 0 || dy === 0) return true;
-  const cornerA = itemAt(x + dx, y);
-  const cornerB = itemAt(x, y + dy);
-  if (cornerA && cornerA.matches(OCLOSEDDOOR)) return false;
-  if (cornerB && cornerB.matches(OCLOSEDDOOR)) return false;
-  return true;
-}
-
-function floodPlayerFrom(sx, sy, seen) {
-  if (!isNetworkTile(sx, sy) || seen.has(`${sx},${sy}`)) return;
-  const q = [[sx, sy]];
-  seen.add(`${sx},${sy}`);
-  while (q.length) {
-    const [x, y] = q.shift();
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (dx === 0 && dy === 0) continue;
-        const nx = x + dx;
-        const ny = y + dy;
-        const key = `${nx},${ny}`;
-        if (seen.has(key) || !playerCanStep(x, y, nx, ny)) continue;
-        seen.add(key);
-        q.push([nx, ny]);
-      }
-    }
-  }
-}
-
 function largestNetworkComponent() {
   let best = new Set();
   const claimed = new Set();
@@ -731,7 +518,7 @@ function largestNetworkComponent() {
       const key = `${x},${y}`;
       if (claimed.has(key) || !isNetworkTile(x, y)) continue;
       const comp = new Set();
-      floodPlayerFrom(x, y, comp);
+      floodNetworkFrom(x, y, comp);
       for (const k of comp) claimed.add(k);
       if (comp.size > best.size) best = comp;
     }
@@ -739,670 +526,227 @@ function largestNetworkComponent() {
   return best;
 }
 
-function cannedMapsAvailable() {
-  const sample = (MAZES && MAZES.length && MAZES[0]) || (COMMON_MAZES && COMMON_MAZES[0]);
-  return !!(sample && sample.length === MAXX * MAXY);
-}
-
-function resetLevelDoorBook() {
-  levelFromCanned = false;
-  doorProvenance = new Map();
-  treasureRoomDoors = [];
-}
-
-function noteDoor(x, y, source, room) {
-  doorProvenance.set(`${x},${y}`, source);
-  if (source === "treasure-room" && room) treasureRoomDoors.push({ x, y, room });
-}
-
-function isDoorItem(it) {
-  return !!(it && (it.matches(OCLOSEDDOOR) || it.matches(OOPENDOOR)));
-}
-
-function paintOpenRect(x0, x1, y0, y1, mon) {
-  const xa = Math.max(1, Math.min(x0, x1));
-  const xb = Math.min(MAXX - 1, Math.max(x0, x1));
-  const ya = Math.max(1, Math.min(y0, y1));
-  const yb = Math.min(MAXY - 1, Math.max(y0, y1));
-  for (let i = xa; i < xb; i++) {
-    for (let j = ya; j < yb; j++) {
-      setItem(i, j, OEMPTY);
-      setMonster(i, j, null);
+function carveNetworkPath(x0, y0, x1, y1) {
+  let x = x0,
+    y = y0;
+  while (x !== x1 || y !== y1) {
+    if (x !== x1) x += Math.sign(x1 - x);
+    else y += Math.sign(y1 - y);
+    if (x <= 0 || y <= 0 || x >= MAXX - 1 || y >= MAXY - 1) continue;
+    if (itemAt(x, y).matches(OWALL)) {
+      setItem(x, y, OEMPTY);
+      setMonster(x, y, null);
     }
   }
-  /* Roll the monster during the carve so the maze stream stays put. Place it later. */
-  if (mon != null) pendingVolcanoMons.push({ xa, xb, ya, yb, mon });
-}
-
-function rememberEatAnchor() {
-  eatAnchor = null;
-  eatSeeds = [];
-  let sx = -1;
-  let sy = -1;
-  for (let y = 0; y < MAXY && sx < 0; y++) {
-    for (let x = 0; x < MAXX; x++) {
-      if (!isNetworkTile(x, y)) continue;
-      sx = x;
-      sy = y;
-      break;
-    }
-  }
-  if (sx < 0) return;
-  const seen = new Set();
-  floodNetworkFrom(sx, sy, seen);
-  eatSeeds = [...seen];
-  let best = null;
-  let bestD = Infinity;
-  for (const key of eatSeeds) {
-    const [x, y] = key.split(",").map(Number);
-    const dist = Math.abs(x - 1) + Math.abs(y - 1);
-    if (dist < bestD) {
-      bestD = dist;
-      best = { x, y };
-    }
-  }
-  eatAnchor = best;
-}
-
-function livingEatAnchor() {
-  if (eatAnchor && isNetworkTile(eatAnchor.x, eatAnchor.y)) return eatAnchor;
-  for (const key of eatSeeds) {
-    const [x, y] = key.split(",").map(Number);
-    if (isNetworkTile(x, y)) return { x, y };
-  }
-  return null;
-}
-
-function roomInterior(x, y, room) {
-  return x > room.tx && x < room.tx + room.xsize - 1 && y > room.ty && y < room.ty + room.ysize - 1;
-}
-
-function roomWallRect(x, y, room) {
-  return x >= room.tx && x < room.tx + room.xsize && y >= room.ty && y < room.ty + room.ysize;
-}
-
-function treasureDoorValid(x, y, net) {
-  const rec = treasureRoomDoors.find((d) => d.x === x && d.y === y);
-  if (!rec) return false;
-  const room = rec.room;
-  if (!roomWallRect(x, y, room) || roomInterior(x, y, room)) return false;
-  const same = treasureRoomDoors.filter((d) => d.room === room);
-  if (same.length !== 1) return false;
-
-  let interior = null;
-  let exterior = null;
-  let laterals = null;
-  if (y === room.ty) {
-    interior = [x, y + 1];
-    exterior = [x, y - 1];
-    laterals = [[x - 1, y], [x + 1, y]];
-  } else if (y === room.ty + room.ysize - 1) {
-    interior = [x, y - 1];
-    exterior = [x, y + 1];
-    laterals = [[x - 1, y], [x + 1, y]];
-  } else if (x === room.tx) {
-    interior = [x + 1, y];
-    exterior = [x - 1, y];
-    laterals = [[x, y - 1], [x, y + 1]];
-  } else if (x === room.tx + room.xsize - 1) {
-    interior = [x - 1, y];
-    exterior = [x + 1, y];
-    laterals = [[x, y - 1], [x, y + 1]];
-  } else {
-    return false;
-  }
-
-  if (!roomInterior(interior[0], interior[1], room)) return false;
-  const inside = itemAt(interior[0], interior[1]);
-  if (!inside || inside.matches(OWALL) || isDoorItem(inside)) return false;
-  if (!inBounds(exterior[0], exterior[1]) || roomWallRect(exterior[0], exterior[1], room)) return false;
-  const outside = itemAt(exterior[0], exterior[1]);
-  if (!outside || outside.matches(OWALL)) return false;
-  for (const [lx, ly] of laterals) {
-    const lat = itemAt(lx, ly);
-    if (!lat || !lat.matches(OWALL)) return false;
-  }
-  /* The outside face has to sit on the carved network the player starts in. */
-  const reached = net || networkFromStart(level);
-  return reached.has(`${exterior[0]},${exterior[1]}`);
-}
-
-/* A chart door the player can stand beside and open. A door in solid rock is not one. */
-function cannedDoorHasFloor(x, y) {
-  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-    const it = itemAt(x + dx, y + dy);
-    if (it && !it.matches(OWALL)) return true;
-  }
-  return false;
 }
 
 /*
- * Canned doors stay when they open onto floor. Treasure-room doors stay when
- * they are that room's single entrance. Repair doors stay when they join two
- * floors. Anything else goes back to wall.
+ * Join any open pocket to the main maze graph (or seal tiny noise).
+ * Prevents stairs/spawn landing in rock-enclosed floor islands.
  */
-function enforceDoorProvenance() {
+function ensureMazeConnectivity() {
   if (level === 0) return;
-  let net = null;
-  const reached = () => net || (net = networkFromStart(level));
-  for (let y = 0; y < MAXY; y++) {
-    for (let x = 0; x < MAXX; x++) {
+  let main = largestNetworkComponent();
+  if (!main.size) return;
+
+  for (let pass = 0; pass < 8; pass++) {
+    const orphans = [];
+    for (let y = 1; y < MAXY - 1; y++) {
+      for (let x = 1; x < MAXX - 1; x++) {
+        if (!isNetworkTile(x, y)) continue;
+        if (!main.has(`${x},${y}`)) orphans.push([x, y]);
+      }
+    }
+    if (!orphans.length) return;
+
+    /* Group orphans into components; connect each once. */
+    const seen = new Set();
+    for (const [ox, oy] of orphans) {
+      const okey = `${ox},${oy}`;
+      if (seen.has(okey)) continue;
+      const comp = new Set();
+      floodNetworkFrom(ox, oy, comp);
+      for (const k of comp) seen.add(k);
+
+      let bestD = Infinity,
+        tx = ox,
+        ty = oy,
+        sx = ox,
+        sy = oy;
+      for (const cell of comp) {
+        const [cx, cy] = cell.split(",").map(Number);
+        for (const m of main) {
+          const [mx, my] = m.split(",").map(Number);
+          const d = Math.abs(mx - cx) + Math.abs(my - cy);
+          if (d < bestD) {
+            bestD = d;
+            sx = cx;
+            sy = cy;
+            tx = mx;
+            ty = my;
+          }
+        }
+      }
+      if (comp.size <= 2 && bestD > 12) {
+        /* Tiny unreachable noise → solid rock. */
+        for (const cell of comp) {
+          const [cx, cy] = cell.split(",").map(Number);
+          setItem(cx, cy, OWALL);
+          setMonster(cx, cy, null);
+        }
+        continue;
+      }
+      carveNetworkPath(sx, sy, tx, ty);
+    }
+    main = largestNetworkComponent();
+  }
+}
+
+/* Doors only at real hall/room junctions (floor on opposite sides). */
+function sanitizeMazeDoors() {
+  if (level === 0) return;
+  for (let y = 1; y < MAXY - 1; y++) {
+    for (let x = 1; x < MAXX - 1; x++) {
       const it = itemAt(x, y);
-      if (!isDoorItem(it)) continue;
-      const source = doorProvenance.get(`${x},${y}`);
-      if (source === "canned" && cannedDoorHasFloor(x, y)) continue;
-      if (source === "treasure-room" && treasureDoorValid(x, y, reached())) continue;
-      if (source === "repair" && repairDoorValid(x, y, reached())) continue;
-      setItem(x, y, OWALL);
+      if (!it || (!it.matches(OCLOSEDDOOR) && !it.matches(OOPENDOOR))) continue;
+      const floor = (xx, yy) => {
+        if (!inBounds(xx, yy)) return false;
+        const n = itemAt(xx, yy);
+        return n && !n.matches(OWALL) && !n.matches(OCLOSEDDOOR) && !n.matches(OOPENDOOR);
+      };
+      const horiz = floor(x - 1, y) && floor(x + 1, y);
+      const vert = floor(x, y - 1) && floor(x, y + 1);
+      if (horiz || vert) continue;
+      /* Orphan / decorative door → open passage so we never leave a fake door. */
+      setItem(x, y, OEMPTY);
       setMonster(x, y, null);
-      doorProvenance.delete(`${x},${y}`);
-      net = null;
     }
   }
 }
 
-function needsStairsDown(depth) {
-  if (depth <= 0 || depth == DBOTTOM || depth == VBOTTOM) return false;
-  /* Ularn: no stair down on V3, V4, or V5. Deeper volcano is pits and trapdoors. */
-  if (ULARN && depth >= VBOTTOM - 2) return false;
+function mazeStructureOk(depth) {
+  if (depth === 0) return true;
+  const main = largestNetworkComponent();
+  if (main.size < 80) return false;
+  let walls = 0,
+    open = 0;
+  for (let y = 0; y < MAXY; y++) {
+    for (let x = 0; x < MAXX; x++) {
+      if (itemAt(x, y).matches(OWALL)) walls++;
+      else open++;
+    }
+  }
+  const wallPct = (100 * walls) / (MAXX * MAXY);
+  /* Classic Ularn-like density (canned mazes ~49–61% walls; reject blank halls). */
+  if (wallPct < 35 || wallPct > 78) return false;
+  if (open < 200 || open > 900) return false;
   return true;
+}
+
+function needsStairsDown(depth) {
+  return depth > 0 && depth != DBOTTOM && depth != VBOTTOM;
 }
 
 function needsStairsUp(depth) {
   if (depth <= 1) return false;
-  /* Dead-end up on D15 (spoiler) and on V1 (stairs.js). */
-  if (ULARN && (depth == DBOTTOM || depth == MAXLEVEL)) return true;
-  if (depth == DBOTTOM) return false;
+  if (ULARN && depth == MAXLEVEL) return true; /* dead-end up on V1 */
   if (depth == MAXLEVEL) return false;
   return true;
 }
 
-function levelStartCell(depth) {
-  if (levelEntry && isNetworkTile(levelEntry.x, levelEntry.y)) return levelEntry;
-  const found = levelStartCellUncached(depth);
-  levelEntry = found;
-  return found;
-}
-
-function levelStartCellUncached(depth) {
-  if (!levelFromCanned) {
-    if (depth === 1) {
-      const exit = findItemXY(OHOMEENTRANCE);
-      if (exit && isNetworkTile(exit.x, exit.y)) return { x: exit.x, y: exit.y };
-      const x = 33 < MAXX - 1 ? 33 : homeEntranceX();
-      const y = MAXY - 2;
-      if (isNetworkTile(x, y)) return { x, y };
-    }
-    const carved = livingEatAnchor();
-    if (carved) return carved;
-    if (player && isNetworkTile(player.x, player.y)) return { x: player.x, y: player.y };
-  } else {
-    if (depth == DBOTTOM) {
-      const eye = findItemXY(OLARNEYE);
-      if (eye && isNetworkTile(eye.x, eye.y)) return { x: eye.x, y: eye.y };
-    }
-    if (depth == VBOTTOM) {
-      const pot = findItemXY(OPOTION, 21);
-      if (pot && isNetworkTile(pot.x, pot.y)) return { x: pot.x, y: pot.y };
-    }
-    const main = largestNetworkComponent();
-    if (player && main.has(`${player.x},${player.y}`)) return { x: player.x, y: player.y };
-    for (const key of main) {
-      const [x, y] = key.split(",").map(Number);
-      return { x, y };
-    }
-  }
-  for (let y = 0; y < MAXY; y++) {
-    for (let x = 0; x < MAXX; x++) {
-      if (isNetworkTile(x, y)) return { x, y };
-    }
-  }
-  return null;
-}
-
-function networkFromStart(depth) {
-  const seen = new Set();
-  const start = levelStartCell(depth);
-  if (!start) return seen;
-  floodPlayerFrom(start.x, start.y, seen);
-  return seen;
-}
-
-function walkableReport(depth) {
-  const seen = networkFromStart(depth);
-  let walkable = 0;
-  let unreachable = 0;
-  let stairs = 0;
-  let unreachableStairs = 0;
-  let unreachablePopulated = 0;
-  let doors = 0;
-  let invalidDoors = 0;
-  for (let y = 0; y < MAXY; y++) {
-    for (let x = 0; x < MAXX; x++) {
-      if (!isNetworkTile(x, y)) continue;
-      walkable++;
-      const key = `${x},${y}`;
-      const reach = seen.has(key);
-      if (!reach) unreachable++;
-      const it = itemAt(x, y);
-      const mon = monsterAt(x, y);
-      const isStair = !!(it && (
-        it.matches(OSTAIRSDOWN) ||
-        it.matches(OSTAIRSUP) ||
-        it.matches(OVOLUP) ||
-        it.matches(OHOMEENTRANCE)
-      ));
-      const door = isDoorItem(it);
-      if (isStair) {
-        stairs++;
-        if (!reach) unreachableStairs++;
-      }
-      if (door) {
-        doors++;
-        if (!doorRecordOk(x, y, seen)) invalidDoors++;
-      }
-      const populated = !!mon || !!(it && !it.matches(OEMPTY) && !it.matches(OWALL) && !door && !isStair);
-      if (populated && !reach) unreachablePopulated++;
-    }
-  }
-  return {
-    walkable,
-    reachable: seen.size,
-    unreachable,
-    stairs,
-    unreachableStairs,
-    unreachablePopulated,
-    doors,
-    invalidDoors,
-  };
-}
-
-function contentReachable(depth, report) {
-  return report.unreachable === 0
-    && report.unreachableStairs === 0
-    && report.unreachablePopulated === 0
-    && report.invalidDoors === 0
-    && !levelStructureRejected;
-}
-
-function isMapBorder(x, y) {
-  return x === 0 || y === 0 || x === MAXX - 1 || y === MAXY - 1;
-}
-
-/* Floor you can stand on. A door is not a side of another door. */
-function doorSideFloor(x, y) {
-  if (!inBounds(x, y)) return false;
-  const it = itemAt(x, y);
-  if (!it || it.matches(OWALL) || isDoorItem(it)) return false;
-  return true;
-}
-
-/* One passage axis, stone on both sides, neither face is rock. */
-function passageDoorGeometry(x, y) {
-  if (isMapBorder(x, y)) return false;
-  const axes = [
-    { sides: [[x, y - 1], [x, y + 1]], lats: [[x - 1, y], [x + 1, y]] },
-    { sides: [[x - 1, y], [x + 1, y]], lats: [[x, y - 1], [x, y + 1]] },
-  ];
-  for (const axis of axes) {
-    if (!doorSideFloor(axis.sides[0][0], axis.sides[0][1])) continue;
-    if (!doorSideFloor(axis.sides[1][0], axis.sides[1][1])) continue;
-    let latOk = true;
-    for (const [lx, ly] of axis.lats) {
-      const lat = itemAt(lx, ly);
-      if (!lat || !lat.matches(OWALL)) latOk = false;
-    }
-    if (latOk) return true;
-  }
-  return false;
-}
-
-function repairDoorValid(x, y, net) {
-  if (!isDoorItem(itemAt(x, y))) return false;
-  if (!passageDoorGeometry(x, y)) return false;
-  const reached = net || networkFromStart(level);
-  return reached.has(`${x},${y}`);
-}
-
-function outsideComponents(main) {
-  const seen = new Set();
-  const comps = [];
-  for (let y = 0; y < MAXY; y++) {
-    for (let x = 0; x < MAXX; x++) {
-      const key = `${x},${y}`;
-      if (main.has(key) || seen.has(key) || !isNetworkTile(x, y)) continue;
-      const comp = new Set();
-      floodPlayerFrom(x, y, comp);
-      for (const k of comp) seen.add(k);
-      comps.push(comp);
-    }
-  }
-  comps.sort((a, b) => a.size - b.size);
-  return comps;
-}
-
-function componentProtected(comp) {
-  for (const key of comp) {
-    const [x, y] = key.split(",").map(Number);
-    const it = itemAt(x, y);
-    if (!it) continue;
-    if (it.matches(OLARNEYE) || it.matches(OHOMEENTRANCE)) return true;
-    if (it.matches(OSTAIRSDOWN) || it.matches(OSTAIRSUP) || it.matches(OVOLUP)) return true;
-    if (it.matches(OPOTION) && it.arg === 21) return true;
-  }
-  return false;
-}
-
-/* A connected treasure room keeps its one door. Its wall is not a shortcut. */
-function connectedTreasureWall(x, y, main) {
-  for (const room of pendingTreasureRooms) {
-    if (!roomWallRect(x, y, room) || roomInterior(x, y, room)) continue;
-    if (main.has(`${room.tx + 1},${room.ty + 1}`)) return true;
-  }
-  return false;
-}
-
-function findDirectRepairDoor(main) {
-  let best = null;
-  for (let y = 1; y < MAXY - 1; y++) {
-    for (let x = 1; x < MAXX - 1; x++) {
-      const it = itemAt(x, y);
-      if (!it || !it.matches(OWALL)) continue;
-      if (connectedTreasureWall(x, y, main)) continue;
-      if (!passageDoorGeometry(x, y)) continue;
-      const axes = [
-        [[x, y - 1], [x, y + 1]],
-        [[x - 1, y], [x + 1, y]],
-      ];
-      let joins = false;
-      for (const [a, b] of axes) {
-        if (!doorSideFloor(a[0], a[1]) || !doorSideFloor(b[0], b[1])) continue;
-        const aIn = main.has(`${a[0]},${a[1]}`);
-        const bIn = main.has(`${b[0]},${b[1]}`);
-        if (aIn !== bIn) joins = true;
-      }
-      if (!joins) continue;
-      const score = y * MAXX + x;
-      if (!best || score < best.score) best = { score, path: [[x, y]] };
-    }
-  }
-  return best;
-}
-
-/* Shortest orthogonal wall path from the start network to some other floor. */
-function findRepairLink(main) {
-  const dist = new Map();
-  const prev = new Map();
-  const q = [];
-  for (const key of main) {
-    dist.set(key, 0);
-    q.push(key);
-  }
-  const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
-  let qi = 0;
-  while (qi < q.length) {
-    const key = q[qi++];
-    const [x, y] = key.split(",").map(Number);
-    for (const [dx, dy] of dirs) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (!inBounds(nx, ny)) continue;
-      const nk = `${nx},${ny}`;
-      if (dist.has(nk)) continue;
-      if (isNetworkTile(nx, ny)) {
-        if (main.has(nk)) continue;
-        const walls = [];
-        let cur = key;
-        while (cur && !main.has(cur)) {
-          const [cx, cy] = cur.split(",").map(Number);
-          walls.push([cx, cy]);
-          cur = prev.get(cur);
-        }
-        walls.reverse();
-        if (!walls.length) continue;
-        return { path: walls };
-      }
-      if (isMapBorder(nx, ny)) continue;
-      if (connectedTreasureWall(nx, ny, main)) continue;
-      const wall = itemAt(nx, ny);
-      if (!wall || !wall.matches(OWALL)) continue;
-      dist.set(nk, 1);
-      prev.set(nk, key);
-      q.push(nk);
-    }
-  }
-  return null;
-}
-
-function applyRepairLink(path) {
-  for (const [x, y] of path) {
-    setItem(x, y, OEMPTY);
-    setMonster(x, y, null);
-    doorProvenance.delete(`${x},${y}`);
-  }
-  for (const [x, y] of path) {
-    if (!passageDoorGeometry(x, y)) continue;
-    setItem(x, y, createObject(OCLOSEDDOOR, 0));
-    setMonster(x, y, null);
-    noteDoor(x, y, "repair");
-    repairLinks++;
-    return;
-  }
-  repairLinks++;
-}
-
-function eraseComponent(comp) {
-  for (const key of comp) {
-    const [x, y] = key.split(",").map(Number);
-    setItem(x, y, OWALL);
-    setMonster(x, y, null);
-    doorProvenance.delete(key);
-  }
-  pendingTreasureRooms = pendingTreasureRooms.filter((room) => {
-    for (let y = room.ty + 1; y < room.ty + room.ysize - 1; y++) {
-      for (let x = room.tx + 1; x < room.tx + room.xsize - 1; x++) {
-        if (comp.has(`${x},${y}`)) return false;
-      }
-    }
-    return true;
-  });
-  treasureRoomDoors = treasureRoomDoors.filter((d) => !comp.has(`${d.x},${d.y}`));
-  pendingVolcanoMons = pendingVolcanoMons.filter((rect) => {
-    for (let x = rect.xa; x < rect.xb; x++) {
-      for (let y = rect.ya; y < rect.yb; y++) {
-        if (comp.has(`${x},${y}`)) return false;
-      }
-    }
-    return true;
-  });
-}
-
-/*
- * Join every sealed room or hallway to the start. A single wall becomes a
- * door when the throat is legal. A thicker gap becomes the shortest passage,
- * with a door on that passage when the throat is legal. A pocket that cannot
- * be joined without opening the map border is not generated.
- */
-function repairPlayableRegions(depth) {
-  let guard = 64;
-  while (guard-- > 0) {
-    const main = networkFromStart(depth);
-    if (!main.size) return false;
-    const outside = outsideComponents(main);
-    if (!outside.length) {
-      levelStructureRejected = false;
-      return true;
-    }
-    const door = findDirectRepairDoor(main);
-    if (door) {
-      applyRepairLink(door.path);
-      continue;
-    }
-    const link = findRepairLink(main);
-    if (link) {
-      applyRepairLink(link.path);
-      continue;
-    }
-    const victim = outside.find((comp) => !componentProtected(comp));
-    if (!victim) return false;
-    eraseComponent(victim);
-  }
-  return false;
-}
-
-/* Drop playable tiles that are still off the start network. */
-function eraseUnreachablePlayable(depth, force) {
-  let guard = 64;
-  while (guard-- > 0) {
-    const main = networkFromStart(depth);
-    const outside = outsideComponents(main);
-    if (!outside.length) {
-      levelStructureRejected = false;
-      return true;
-    }
-    const victim = force ? outside[0] : outside.find((comp) => !componentProtected(comp));
-    if (!victim) return false;
-    eraseComponent(victim);
-  }
-  return false;
-}
-
-function pickEmptyOnNetwork(net) {
+function pickEmptyOnMain(main) {
   const candidates = [];
-  for (const key of net) {
+  for (const key of main) {
     const [x, y] = key.split(",").map(Number);
     if (x <= 0 || y <= 0 || x >= MAXX - 1 || y >= MAXY - 1) continue;
-    const it = itemAt(x, y);
-    if (it && it.matches(OEMPTY) && !monsterAt(x, y)) candidates.push([x, y]);
+    if (itemAt(x, y).matches(OEMPTY) && !monsterAt(x, y)) candidates.push([x, y]);
   }
   if (!candidates.length) return null;
   return candidates[rund(candidates.length)];
 }
 
-/* Place a missing object on the start network. Never slide an existing one. */
-function placeOnNetwork(what, arg, net) {
-  const at = findItemXY(what, arg);
-  if (at) return at;
-  const spot = pickEmptyOnNetwork(net);
+function relocateSpecialToMain(what, main) {
+  const at = findItemXY(what);
+  if (at && main.has(`${at.x},${at.y}`)) return at;
+  if (at) {
+    setItem(at.x, at.y, OEMPTY);
+    setMonster(at.x, at.y, null);
+  }
+  const spot = pickEmptyOnMain(main);
   if (!spot) return null;
-  setItem(spot[0], spot[1], createObject(what, arg == null ? 0 : arg));
+  setItem(spot[0], spot[1], createObject(what, 0));
   setMonster(spot[0], spot[1], null);
   return { x: spot[0], y: spot[1] };
 }
 
-function placeLevelStairs(depth) {
+function ensureLevelStairs(depth) {
   if (depth === 0) return;
   if (depth == 1) placeHomeEntrance();
-  const net = placementNetwork || networkFromStart(depth);
-  if (!net.size) return;
-  if (needsStairsDown(depth)) placeOnNetwork(OSTAIRSDOWN, 0, net);
-  if (needsStairsUp(depth)) placeOnNetwork(OSTAIRSUP, 0, net);
-  if (depth == MAXLEVEL) placeOnNetwork(OVOLUP, 0, net);
-  if (depth == DBOTTOM) placeOnNetwork(OLARNEYE, 0, net);
-  if (depth == VBOTTOM) placeOnNetwork(OPOTION, 21, net);
-}
 
-function ensureLevelStairs(depth) {
-  placeLevelStairs(depth);
-}
+  let main = largestNetworkComponent();
+  if (!main.size) return;
 
-function alignPlayerToProgression(depth) {
-  if (!player || depth <= 0) return;
-  const net = networkFromStart(depth);
-  if (!net.size) return;
-  if (canMove(player.x, player.y) && net.has(`${player.x},${player.y}`)) return;
-  /* Procedural floors are one network; a wall landing still uses positionplayer. */
-  if (!levelFromCanned) return;
-  let best = null;
-  let bestD = Infinity;
-  for (const key of net) {
-    const [x, y] = key.split(",").map(Number);
-    if (!canMove(x, y)) continue;
-    const dist = Math.abs(x - player.x) + Math.abs(y - player.y);
-    if (dist < bestD) {
-      bestD = dist;
-      best = [x, y];
+  if (needsStairsDown(depth)) relocateSpecialToMain(OSTAIRSDOWN, main);
+  if (needsStairsUp(depth)) relocateSpecialToMain(OSTAIRSUP, main);
+  if (depth == MAXLEVEL) relocateSpecialToMain(OVOLUP, main);
+
+  /* Recompute after placements; never leave stairs off the graph. */
+  main = largestNetworkComponent();
+  if (needsStairsDown(depth)) relocateSpecialToMain(OSTAIRSDOWN, main);
+  if (needsStairsUp(depth)) relocateSpecialToMain(OSTAIRSUP, main);
+
+  if (depth == 1) {
+    placeHomeEntrance();
+    const exit = findItemXY(OHOMEENTRANCE);
+    if (exit) {
+      main = largestNetworkComponent();
+      const ax = exit.x,
+        ay = exit.y - 1;
+      if (!main.has(`${ax},${ay}`)) {
+        const spot = pickEmptyOnMain(main);
+        if (spot) carveNetworkPath(ax, ay, spot[0], spot[1]);
+      }
     }
   }
-  if (!best) return;
-  player.x = best[0];
-  player.y = best[1];
-}
-
-function countItem(what, arg) {
-  let n = 0;
-  for (let y = 0; y < MAXY; y++) {
-    for (let x = 0; x < MAXX; x++) {
-      const item = itemAt(x, y);
-      if (item && item.matches(what) && (arg == null || item.arg === arg)) n++;
-    }
-  }
-  return n;
-}
-
-function doorRecordOk(x, y, net) {
-  const source = doorProvenance.get(`${x},${y}`);
-  if (source === "canned") return cannedDoorHasFloor(x, y);
-  if (source === "treasure-room") return treasureDoorValid(x, y, net);
-  if (source === "repair") return repairDoorValid(x, y, net);
-  return false;
-}
-
-function doorsFollowProvenance() {
-  const net = networkFromStart(level);
-  for (let y = 0; y < MAXY; y++) {
-    for (let x = 0; x < MAXX; x++) {
-      const it = itemAt(x, y);
-      if (!isDoorItem(it)) continue;
-      if (!doorRecordOk(x, y, net)) return false;
-    }
-  }
-  if (!levelFromCanned) {
-    for (const rec of treasureRoomDoors) {
-      const it = itemAt(rec.x, rec.y);
-      if (!isDoorItem(it) || !treasureDoorValid(rec.x, rec.y, net)) return false;
-    }
-  }
-  return true;
 }
 
 function levelTraversalOk(depth) {
   if (depth === 0) return true;
-  const main = networkFromStart(depth);
-  if (!main.size) return false;
+  const main = largestNetworkComponent();
+  if (main.size < 80) return false;
 
-  const onMain = (what, arg) => {
-    const at = findItemXY(what, arg);
+  const onMain = (what) => {
+    const at = findItemXY(what);
     return !!(at && main.has(`${at.x},${at.y}`));
   };
 
-  const report = walkableReport(depth);
-  if (report.unreachable !== 0 || levelStructureRejected) return false;
-
   if (needsStairsDown(depth) && !onMain(OSTAIRSDOWN)) return false;
   if (needsStairsUp(depth) && !onMain(OSTAIRSUP)) return false;
-  if (!needsStairsDown(depth) && countItem(OSTAIRSDOWN) > 0) return false;
-  if (depth == 1 && countItem(OSTAIRSUP) > 0) return false;
-
   if (depth == 1) {
     const exit = findItemXY(OHOMEENTRANCE);
     if (!exit) return false;
-    const ay = exit.y - 1;
-    if (!isNetworkTile(exit.x, ay)) return false;
-    if (!main.has(`${exit.x},${ay}`) && !main.has(`${exit.x},${exit.y}`)) return false;
+    const ax = exit.x,
+      ay = Math.max(0, exit.y - 1);
+    if (!isNetworkTile(ax, ay)) return false;
+    /* Approach must reach the main maze (not a rock pocket). */
+    if (!main.has(`${ax},${ay}`) && !main.has(`${exit.x},${exit.y}`)) return false;
   }
 
-  if (depth == MAXLEVEL && !onMain(OVOLUP)) return false;
-  if (depth == DBOTTOM && !onMain(OLARNEYE)) return false;
-  if (depth == VBOTTOM && !onMain(OPOTION, 21)) return false;
-  if (ULARN && depth == VBOTTOM) {
-    const pit = findItemXY(OPIT);
-    const trap = findItemXY(OIVTRAPDOOR);
-    if (!pit || !main.has(`${pit.x},${pit.y}`)) return false;
-    if (!trap || !main.has(`${trap.x},${trap.y}`)) return false;
+  /* No orphan doors. */
+  for (let y = 1; y < MAXY - 1; y++) {
+    for (let x = 1; x < MAXX - 1; x++) {
+      const it = itemAt(x, y);
+      if (!it || (!it.matches(OCLOSEDDOOR) && !it.matches(OOPENDOOR))) continue;
+      const floor = (xx, yy) => {
+        if (!inBounds(xx, yy)) return false;
+        const n = itemAt(xx, yy);
+        return n && !n.matches(OWALL) && !n.matches(OCLOSEDDOOR) && !n.matches(OOPENDOOR);
+      };
+      if (!(floor(x - 1, y) && floor(x + 1, y)) && !(floor(x, y - 1) && floor(x, y + 1)))
+        return false;
+    }
   }
-
-  return doorsFollowProvenance();
+  return true;
 }
 
 function updateWalls(x, y, dist) {
@@ -1479,22 +823,12 @@ function eat(xx, yy) {
  *  single door on a wall. Doors are junctions into the maze, not decorations.
  */
 function treasureroom(lv) {
-  for (let tx = 1 + rnd(10); tx < MAXX - 10; tx += 10) {
-    /* Ularn: rnd(10) <= 2 is 2/10. Bottoms always get a room if this code runs. */
-    if (lv == DBOTTOM || lv == VBOTTOM || rnd(10) <= 2) {
-      const xsize = rnd(6) + 3;
-      const ysize = rnd(3) + 3;
-      let ty = rnd(Math.max(1, MAXY - 9)) + 1;
-      let roomX = tx;
-      if (lv == DBOTTOM || lv == VBOTTOM) roomX = tx + rnd(Math.max(1, MAXX - 24));
-      const maxX = MAXX - xsize - 1;
-      const maxY = MAXY - ysize - 1;
-      if (roomX < 1) roomX = 1;
-      if (roomX > maxX) roomX = Math.max(1, maxX);
-      if (ty < 1) ty = 1;
-      if (ty > maxY) ty = Math.max(1, maxY);
-      const glyph = lv == DBOTTOM || lv == VBOTTOM ? rnd(3) + 6 : rnd(9);
-      troom(lv, xsize, ysize, roomX, ty, glyph);
+  for (let tx = 1 + rnd(8); tx < MAXX - 10; tx += 9) {
+    if (rnd((ULARN ? 13 : 10)) == 2) {
+      let xsize = rnd(5) + 4;
+      let ysize = rnd(5) + 4;
+      let ty = rnd(Math.max(4, MAXY - ysize - 2)) + 1; /* upper left corner of room */
+      troom(lv, xsize, ysize, tx, ty, rnd(9));
     }
   }
 }
@@ -1526,80 +860,35 @@ function troom(lv, xsize, ysize, tx, ty, glyph) {
     for (i = tx + 1; i < tx + xsize - 1; i++)
     setItem(i, j, OEMPTY); /* now clear out interior */
 
-  const room = { tx, ty, xsize, ysize };
-  let placed = false;
-  for (let attempt = 0; attempt < 16 && !placed; attempt++) {
-    if (rnd(2) === 1) {
-      i = tx + 1 + rund(Math.max(1, xsize - 2));
+  switch (rnd(2)) /* locate the door on the treasure room */ {
+    case 1:
+      /* on horizontal walls */
+      i = tx + rund(xsize);
       j = ty + (ysize - 1) * rund(2);
-    } else {
+      setItem(i, j, createObject(OCLOSEDDOOR, glyph));
+      break;
+
+    case 2:
+      /* on vertical walls */
       i = tx + (xsize - 1) * rund(2);
-      j = ty + 1 + rund(Math.max(1, ysize - 2));
-    }
-    setItem(i, j, createObject(OCLOSEDDOOR, glyph));
-    noteDoor(i, j, "treasure-room", room);
-    if (treasureDoorValid(i, j)) {
-      placed = true;
-    } else {
-      setItem(i, j, OWALL);
-      doorProvenance.delete(`${i},${j}`);
-      treasureRoomDoors.pop();
-    }
-  }
-  if (!placed) {
-    /* No hallway and no extra door. The caller discards this floor. */
-    levelStructureRejected = true;
-    return;
+      j = ty + rund(ysize);
+      setItem(i, j, createObject(OCLOSEDDOOR, glyph));
+      break;
   }
 
-  pendingTreasureRooms.push({ lv, xsize, ysize, tx, ty });
-}
+  const rndcount = getDifficulty() < 2 ? 6 : 4;
+  let monstbump = getDifficulty() < 2 ? 1 : 3;
+  if (ULARN) monstbump++;
+  let tmpy = ty + (ysize >> 1);
+  for (let tmpx = tx + 1; tmpx <= tx + xsize - 2; tmpx += 2) {
+    for (i = 0, j = rnd(rndcount); i <= j; i++) {
+      setItem(tmpx, tmpy, createDepthLoot(lv + 2), SCATTER);
+      if (rnd(101) < 8) // chance of another item
+        setItem(tmpx, tmpy, createDepthLoot(lv + 2), SCATTER); 
+      setMonster(tmpx, tmpy, makemonst(lv + monstbump), SCATTER);
+    }
+  }
 
-/* Treasure-room monsters. One rnd(rndcount) per column, same as Ularn troom. */
-function placeDeferredMonsters(depth) {
-  beginDeferredLemmingCap();
-  try {
-  for (const rect of pendingVolcanoMons) {
-    for (let i = rect.xa; i < rect.xb; i++) {
-      for (let j = rect.ya; j < rect.yb; j++) {
-        if (!itemAt(i, j) || !itemAt(i, j).matches(OEMPTY)) continue;
-        if (placementNetwork && !placementNetwork.has(`${i},${j}`)) continue;
-        setMonster(i, j, rect.mon);
-      }
-    }
-  }
-  for (const room of pendingTreasureRooms) {
-    const rndcount = getDifficulty() < 2 ? 6 : 4;
-    let monstbump = getDifficulty() < 2 ? 1 : 3;
-    if (ULARN) monstbump++;
-    const tmpy = room.ty + (room.ysize >> 1);
-    room.columns = [];
-    for (let tmpx = room.tx + 1; tmpx <= room.tx + room.xsize - 2; tmpx += 2) {
-      const n = rnd(rndcount);
-      room.columns.push({ tmpx, tmpy, n });
-      for (let i = 0; i <= n; i++) {
-        setMonster(tmpx, tmpy, makemonst(room.lv + monstbump), SCATTER);
-      }
-    }
-  }
-  stockNewLevelMonsters();
-  } finally {
-    endDeferredLemmingCap();
-  }
-  if (depth == null) return;
-}
-
-/* Treasure-room loot uses the column counts rolled with the monsters. */
-function placeDeferredTreasureLoot(depth) {
-  if (depth == null) return;
-  for (const room of pendingTreasureRooms) {
-    for (const col of room.columns || []) {
-      for (let i = 0; i <= col.n; i++) {
-        setItem(col.tmpx, col.tmpy, createDepthLoot(room.lv + 2), SCATTER);
-        if (rnd(101) < 8) setItem(col.tmpx, col.tmpy, createDepthLoot(room.lv + 2), SCATTER);
-      }
-    }
-  }
 }
 
 
@@ -1607,10 +896,6 @@ function placeDeferredTreasureLoot(depth) {
 /*
     subroutine to create the objects in the maze for the given level
  */
-function coopScale() {
-  return typeof coopMultiplier === "function" ? coopMultiplier() : 1;
-}
-
 function makeobject(depth) {
   beginLevelLootSet();
   if (depth == 0) {
@@ -1625,7 +910,22 @@ function makeobject(depth) {
     return;
   }
 
-  /* Stairs and the V1 shaft are placed on the reachable network before this. */
+  if (depth == MAXLEVEL) fillroom(OVOLUP, 0); /* volcano shaft up from the temple */
+
+  if ((depth > 0) &&        /* no stairs on home level */
+      (depth != DBOTTOM) && /* no stairs on bottom of dungeon */
+      (depth != VBOTTOM)) {  /* no stairs on bottom of volcano but ularn has dead down stairs on v3, v4 */
+    fillroom(OSTAIRSDOWN, 0);
+  }
+
+  if (depth > 1) { /* no stairs on home level, D1 */
+    if (ULARN && depth == MAXLEVEL) {
+      fillroom(OSTAIRSUP, 0); /* ularn has dead up stairs on V1 */
+    }
+    else if (depth != MAXLEVEL) {
+      fillroom(OSTAIRSUP, 0); /* no up stairs on V1 */
+    } 
+  } 
 
   if (ULARN) {
     if (depth > 3 &&          // > 3
@@ -1667,24 +967,24 @@ function makeobject(depth) {
   fillmroom(rnd(3) - 2, OIVDARTRAP, 0);
   fillmroom(rnd(3) - 2, OIVTELETRAP, 0);
 
-  if (depth == 1)
-    fillmroom(1 * coopScale(), OCHEST, depth);
-  else
-    fillmroom(rund(2) * coopScale(), OCHEST, depth);
+  if (depth == 1) 
+    fillmroom(1, OCHEST, depth);
+  else 
+    fillmroom(rund(2), OCHEST, depth);
 
   if (depth < MAXLEVEL) {
-    fillmroom((rund(2)) * coopScale(), ODIAMOND, rnd(10 * depth + 1) + 10);
-    fillmroom(rund(2) * coopScale(), ORUBY, rnd(6 * depth + 1) + 6);
-    fillmroom(rund(2) * coopScale(), OEMERALD, rnd(4 * depth + 1) + 4);
-    fillmroom(rund(2) * coopScale(), OSAPPHIRE, rnd(3 * depth + 1) + 2);
+    fillmroom((rund(2)), ODIAMOND, rnd(10 * depth + 1) + 10);
+    fillmroom(rund(2), ORUBY, rnd(6 * depth + 1) + 6);
+    fillmroom(rund(2), OEMERALD, rnd(4 * depth + 1) + 4);
+    fillmroom(rund(2), OSAPPHIRE, rnd(3 * depth + 1) + 2);
   }
 
   var i;
-  for (i = 0; i < (rnd(4) + 3) * coopScale(); i++)
+  for (i = 0; i < rnd(4) + 3; i++) 
     fillroom(OPOTION, newpotion()); /* make a POTION */
-  for (i = 0; i < (rnd(5) + 3) * coopScale(); i++)
+  for (i = 0; i < rnd(5) + 3; i++) 
     fillroom(OSCROLL, newscroll()); /* make a SCROLL */
-  for (i = 0; i < (rnd(12) + 11) * coopScale(); i++)
+  for (i = 0; i < rnd(12) + 11; i++) 
     fillroom(OGOLDPILE, 12 * rnd(depth + 1) + (depth << 3) + 10); /* make GOLD */
 
   if (depth == (ULARN ? 8 : 5)) 
@@ -1709,27 +1009,25 @@ function makeobject(depth) {
   froom(2, ORINGOFEXTRA, 0); /* ring of extra regen */
 
   if (ULARN) {
-    // only one of these per level — coexistence order unchanged
+    // only one of these per level
     var created = false;
-    /* Brass lamp is 6/120. Classic Ularn is threshold 8. */
-    created |= createArtifact(OBRASSLAMP,       player.LAMP,         !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_BRASS_LAMP_UNDER);
-    created |= createArtifact(OWWAND,           player.WAND,         !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OORBOFDRAGON,     player.SLAYING,      !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OSPIRITSCARAB,    player.NEGATESPIRIT, !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OCUBEofUNDEAD,    player.CUBEofUNDEAD, !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(ONOTHEFT,         player.NOTHEFT,      !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OSWORDofSLASHING, player.SLASH,        !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_SLASHING_UNDER);
-    created |= createArtifact(OHAMMER,          player.BESSMANN,     !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OSPHTALISMAN,     player.TALISMAN,     !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OHANDofFEAR,      player.HAND,         !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OORB,             player.ORB,          !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ORB_UNDER);
-    created |= createArtifact(OELVENCHAIN,      player.ELVEN,        !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ELVEN_CHAIN_UNDER);
-    created |= createArtifact(OSLAYER,          player.SLAY,         !created && depth >= 10 && rnd(100) > (ULARN_SLAYER_GATE - (depth - 10)));
-    /* Vorpal stays at threshold 8. The 3D build had raised it above that. */
-    created |= createArtifact(OVORPAL,          player.VORPAL,       !created && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
-    created |= createArtifact(OPSTAFF,          player.STAFF,        !created && depth >= 8 && rnd(100) > (ULARN_STAFF_GATE - (depth - 10)));
-    /* Life preservation is not in Ularn 1.5. This port's depth >= 5 and rnd(120) < 8 is unchanged. */
-    created |= createArtifact(OLIFEPRESERVER,   player.PRESERVER,    !created && depth >= 5 && rnd(ULARN_ARTIFACT_SIDES) < ULARN_ARTIFACT_UNDER);
+    /* Slightly higher than the classic rnd(120) < 8 (~6.7%) lamp roll. */
+    created |= createArtifact(OBRASSLAMP,       player.LAMP,         !created && rnd(120) < 10);
+    created |= createArtifact(OWWAND,           player.WAND,         !created && rnd(120) < 8);
+    created |= createArtifact(OORBOFDRAGON,     player.SLAYING,      !created && rnd(120) < 8);
+    created |= createArtifact(OSPIRITSCARAB,    player.NEGATESPIRIT, !created && rnd(120) < 8);
+    created |= createArtifact(OCUBEofUNDEAD,    player.CUBEofUNDEAD, !created && rnd(120) < 8);
+    created |= createArtifact(ONOTHEFT,         player.NOTHEFT,      !created && rnd(120) < 8);
+    created |= createArtifact(OSWORDofSLASHING, player.SLASH,        !created && rnd(120) < 11);
+    created |= createArtifact(OHAMMER,          player.BESSMANN,     !created && rnd(120) < 13);
+    created |= createArtifact(OSPHTALISMAN,     player.TALISMAN,     !created && rnd(120) < 8);
+    created |= createArtifact(OHANDofFEAR,      player.HAND,         !created && rnd(120) < 8);
+    created |= createArtifact(OORB,             player.ORB,          !created && rnd(120) < 8);
+    created |= createArtifact(OELVENCHAIN,      player.ELVEN,        !created && rnd(120) < 8);
+    created |= createArtifact(OSLAYER,          player.SLAY,         !created && depth >= 10 && rnd(100) > (82 - (depth - 10)));
+    created |= createArtifact(OVORPAL,          player.VORPAL,       !created && rnd(120) < 10);
+    created |= createArtifact(OPSTAFF,          player.STAFF,        !created && depth >= 8 && rnd(100) > (85 - (depth - 10)));
+    created |= createArtifact(OLIFEPRESERVER,   player.PRESERVER,    !created && depth >= 5 && rnd(120) < 8); // different than Ularn 1.6
   }
   else {
     createArtifact(OORBOFDRAGON,     player.SLAYING,      rnd(151) < 3);
@@ -1765,9 +1063,7 @@ function makeobject(depth) {
 function createArtifact(artifact, exists, odds) {
   var createdArtifact = false;
   if (!exists && odds) {
-    const placed = fillroom(artifact);
-    if (!placed) return false;
-    artifact = placed;
+    artifact = fillroom(artifact);
     createdArtifact = true;
     debug(`created ${artifact} on ${level}`);
   }
@@ -1817,8 +1113,6 @@ function fillmroom(n, what, arg) {
 function froom(n, itm, arg) {
   if (rnd(151) < n) {
     fillroom(itm, arg);
-    // Same roll as solo. A second copy is placed only when more than one adventurer is present.
-    if (coopScale() > 1) fillroom(itm, arg);
   }
 }
 
@@ -1850,9 +1144,7 @@ function fillTownBuilding(what, arg) {
   var safe = 400;
   var x = b.x0 + 1 + rund(Math.max(1, TOWN_SIZE - 2));
   var y = b.y0 + 1 + rund(Math.max(1, TOWN_SIZE - 2));
-  /* never on the player's own cell, as fillmonst() keeps monsters off it */
-  while (!(itemAt(x, y).matches(OEMPTY) && townBuildingClearanceOk(x, y) &&
-           (!player || x != player.x || y != player.y))) {
+  while (!(itemAt(x, y).matches(OEMPTY) && townBuildingClearanceOk(x, y))) {
     x = b.x0 + 1 + rund(Math.max(1, TOWN_SIZE - 2));
     y = b.y0 + 1 + rund(Math.max(1, TOWN_SIZE - 2));
     if (safe-- == 0) {
@@ -1869,15 +1161,8 @@ function fillTownBuilding(what, arg) {
     subroutine to put an object into an empty room
  *  uses a random walk
 */
-function placementCellOk(x, y) {
-  const it = itemAt(x, y);
-  if (!it || !it.matches(OEMPTY)) return false;
-  if (placementNetwork && !placementNetwork.has(`${x},${y}`)) return false;
-  return true;
-}
-
 function fillroom(what, arg) {
-  var safe = 2500;
+  var safe = 100;
   var x = rnd(MAXX - 2);
   var y = rnd(MAXY - 2);
   if (level == 0) {
@@ -1885,7 +1170,7 @@ function fillroom(what, arg) {
     x = b.x0 + rund(TOWN_SIZE);
     y = b.y0 + rund(TOWN_SIZE);
   }
-  while (!placementCellOk(x, y)) {
+  while (!itemAt(x, y).matches(OEMPTY)) {
     x += rnd(3) - 2;
     y += rnd(3) - 2;
     if (level == 0) {
@@ -1902,7 +1187,7 @@ function fillroom(what, arg) {
     }
     if (safe-- == 0) {
       debug(`fillroom: SAFETY!`);
-      return null;
+      break;
     }
   }
   var newItem = createObject(what, arg);
@@ -1924,11 +1209,9 @@ function fillmonst(what, awake) {
     //debug(`fillmonst: ${x},${y} ${itemAt(x, y)}`);
     if ((itemAt(x, y).matches(OEMPTY)) &&       // empty space
         (!monsterAt(x, y)) &&                   // no monster there
-        (!placementNetwork || placementNetwork.has(`${x},${y}`)) &&
         ((player.x != x) || (player.y != y))) { // not on player
       let monster = createMonster(what);
-      /* A refused lemming still ends the try. Stocking defers that refusal. */
-      if (!setMonster(x, y, monster)) return null;
+      setMonster(x, y, monster);
       if (awake) monster.awake = awake;
       setKnow(x, y, getKnow(x, y) & ~KNOWHERE);
       return monster;
@@ -1943,40 +1226,6 @@ function fillmonst(what, awake) {
     must be done when entering a new level
     if sethp(1) then wipe out old monsters else leave them there
  */
-function stockNewLevelMonsters() {
-  beginDeferredLemmingCap();
-  try {
-  const nummonsters = (rnd(12) + 2 + (level >> 1)) * coopScale();
-  for (let i = 0; i < nummonsters; i++) {
-    fillmonst(makemonst(level));
-  }
-  if (!ULARN || DEBUG_NO_MONSTERS) return;
-
-  /*
-  ** level 11 gets 1 demon lord … level 15 gets 5 demon lords
-  ** V1 gets 1 demon prince … V5 gets 5 demon princes
-  ** Stop if the floor cannot take another, so a full level cannot spin.
-  */
-  let numdemons = 0;
-  let kind = 0;
-  if ((level >= MAXLEVEL - 5) && (level < MAXLEVEL)) {
-    numdemons = level - 10;
-    kind = DEMONLORD;
-  } else if (level >= MAXLEVEL) {
-    numdemons = level - MAXLEVEL + 1;
-    kind = DEMONPRINCE;
-  }
-  let placed = 0;
-  let guard = numdemons * 12;
-  while (placed < numdemons && guard-- > 0) {
-    const which = kind === DEMONLORD ? DEMONLORD + rund(7) : DEMONPRINCE;
-    if (fillmonst(which)) placed++;
-  }
-  } finally {
-    endDeferredLemmingCap();
-  }
-}
-
 function sethp(newLevel) {
   // if (flg) {
   //   for (var i = 0; i < MAXY; i++) {
@@ -1994,30 +1243,51 @@ function sethp(newLevel) {
     return;
   }
 
-  const restore = placementNetwork;
-  let imposed = false;
-  if (!placementNetwork && player && isNetworkTile(player.x, player.y)) {
-    placementNetwork = new Set();
-    floodNetworkFrom(player.x, player.y, placementNetwork);
-    imposed = true;
+  var nummonsters;
+  if (newLevel) {
+    nummonsters = rnd(12) + 2 + (level >> 1);
+  } else {
+    nummonsters = (level >> 1) + 1;
   }
 
-  if (newLevel) {
-    stockNewLevelMonsters();
-  } else {
-    beginDeferredLemmingCap();
-    try {
-      const nummonsters = ((level >> 1) + 1) * coopScale();
-      for (let i = 0; i < nummonsters; i++) {
-        fillmonst(makemonst(level));
+  for (let i = 0; i < nummonsters; i++) {
+    fillmonst(makemonst(level));
+  }
+
+  if (ULARN && newLevel && !DEBUG_NO_MONSTERS) {
+    /*
+    ** level 11 gets 1 demon lord
+    ** level 12 gets 2 demon lords
+    ** level 13 gets 3 demon lords
+    ** level 14 gets 4 demon lords
+    ** level 15 gets 5 demon lords
+    */
+    var numdemons = 0;
+    if ((level >= MAXLEVEL - 5) && (level < MAXLEVEL)) {
+      numdemons = level - 10;
+      for (let j = 1 ; j <= numdemons ; j++) {
+        if (!fillmonst(DEMONLORD + rund(7))) {
+          j--;
+        }
       }
-    } finally {
-      endDeferredLemmingCap();
+    }
+    /*
+    ** level V1 gets 1 demon prince
+    ** level V2 gets 2 demon princes
+    ** level V3 gets 3 demon princes
+    ** level V4 gets 4 demon princes
+    ** level V5 gets 5 demon princes
+    */
+    else if (level >= MAXLEVEL) {
+      numdemons = level - MAXLEVEL + 1;
+      for (let j = 1 ; j <= numdemons ; j++){
+        if (!fillmonst(DEMONPRINCE)) {
+          j--;
+        }
+      }
     }
   }
 
-  if (imposed) placementNetwork = restore;
-  thinLemmings();
 }
 
 

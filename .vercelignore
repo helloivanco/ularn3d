@@ -8,8 +8,7 @@ release/
 .env
 .env.*
 .vercel/
-# Not served or built by the site: docs, tests, local config. Keep supabase/:
-# the play page imports its shared leaderboard code.
+# Not served or built by the site: docs, tests, local config.
 docs/
 tests/
 .claude/

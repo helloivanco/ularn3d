@@ -6,11 +6,7 @@ playwright-report/
 .verification/
 release/
 public/engine/game.js
-public/engine/score-config.js
-public/engine/score-config.json
 .env*
-!.env.example
-supabase/.temp/
 
 # Locally staged desktop download; do not commit binaries.
 public/downloads/*.exe

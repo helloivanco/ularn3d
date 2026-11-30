@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { contactDisc } from "./models.js";
 
 // Most species use the original, bundled Ularn sprites. The lemming uses an
 // original rodent illustration in the 3D edition; its engine identity is unchanged.
@@ -21,7 +20,7 @@ const loader = new THREE.TextureLoader();
 
 export function monsterArtPath(id) {
   if (!Number.isInteger(id) || id < 1 || id > 66) return null;
-  if (id === 1) return "/art/monsters/lemming.webp";
+  if (id === 1) return "/art/monsters/lemming.png";
   // Loot goblin reuses the hobgoblin silhouette with a distinct engine char (?).
   if (id === 66) return "/engine/img/m3.png";
   const suffix = [19, 34].includes(id) ? "u" : id === 39 || (id >= 57 && id <= 65) ? "v" : "";
@@ -34,10 +33,8 @@ export function monsterSprite(monster, invalidate = () => {}) {
   if (!textures.has(path)) {
     const texture = loader.load(path, invalidate);
     texture.colorSpace = THREE.SRGBColorSpace;
-    // Nearest, no mips: scaling a sprite up must not bilinear-blur the art.
     texture.magFilter = texture.minFilter = THREE.NearestFilter;
     texture.generateMipmaps = false;
-    texture.anisotropy = 1;
     textures.set(path, texture);
     const material = new THREE.MeshBasicMaterial({
       map: texture,
@@ -58,7 +55,6 @@ export function monsterSprite(monster, invalidate = () => {}) {
     materials.set(path, material);
   }
   const group = new THREE.Group();
-  group.add(contactDisc(0.38));
   const artwork = new THREE.Mesh(plane, materials.get(path));
   const rodent = monster.id === 1;
   const width = rodent ? 0.85 : 0.66;
@@ -70,7 +66,6 @@ export function monsterSprite(monster, invalidate = () => {}) {
   heading.rotation.x = -Math.PI / 2;
   heading.position.y = 0.035;
   group.add(artwork, heading);
-  group.userData.presentation = "sprite";
   group.userData.artwork = artwork;
   group.userData.heading = heading;
   group.userData.artPath = path;
@@ -80,14 +75,9 @@ export function monsterSprite(monster, invalidate = () => {}) {
 }
 
 export function faceMonster(group, facing, camera) {
-  if (facing && (facing.x || facing.y)) group.userData.facing = facing;
-  if (group.userData.presentation === "model") {
-    const direction = group.userData.facing || { x: 0, y: 1 };
-    group.rotation.y = Math.atan2(direction.x, direction.y) + Math.PI;
-    return;
-  }
   const { artwork, heading } = group.userData;
   if (!artwork) return;
+  if (facing && (facing.x || facing.y)) group.userData.facing = facing;
   const direction = group.userData.facing;
   artwork.quaternion.copy(camera.quaternion);
   // The source art is a single view. Mirroring provides a legible left/right

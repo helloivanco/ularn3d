@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { mapClick } from "./map-helper.js";
 const faults = new WeakMap();
 test.beforeEach(async ({ page }) => {
   const errors = [];
@@ -22,94 +21,19 @@ async function start(page) {
 async function snap(page) {
   return page.evaluate(() => ularn.snapshot());
 }
-
-
-test("travel stops for an adjacent creature and keeps going when one is farther away", async ({
-  page,
-}) => {
-  await start(page);
-  const far = await page.evaluate(() => {
-    newcavelevel(1);
-    player.x = 10;
-    player.y = 8;
-    player.HP = player.HPMAX = 100;
-    for (let x = 5; x < 24; x++)
-      for (let y = 3; y < 16; y++) {
-        setItem(x, y, OEMPTY);
-        setMonster(x, y, null);
-        setKnow(x, y, KNOWALL);
-      }
-    for (let y = 0; y < MAXY; y++)
-      for (let x = 0; x < MAXX; x++)
-        if (monsterAt(x, y) && monsterAt(x, y).matches(LEMMING)) setMonster(x, y, null);
-    // Two tiles south, and six tiles south. One step east never enters melee range.
-    setMonster(10, 10, createMonster(GNOME));
-    setMonster(10, 14, createMonster(GNOME));
-    setMazeMode(true);
-    paint();
-    return { moves: player.MOVESMADE, x: player.x, y: player.y };
-  });
-  await mapClick(page, 11, 8);
-  await expect
-    .poll(async () => [(await snap(page)).x, (await snap(page)).y])
-    .toEqual([11, 8]);
-  expect((await snap(page)).moves).toBe(far.moves + 1);
-  await expect(page.locator("#toast")).not.toContainText(
-    "A creature is near. Travel stopped.",
+async function mapClick(page, x, y) {
+  const b = await page.locator("#minimap").boundingBox();
+  const view = await page.locator("#minimap").evaluate((el) => ({
+    x0: +el.dataset.x0,
+    y0: +el.dataset.y0,
+    cols: +el.dataset.cols,
+    rows: +el.dataset.rows,
+  }));
+  await page.mouse.click(
+    b.x + ((x - view.x0 + 0.5) / view.cols) * b.width,
+    b.y + ((y - view.y0 + 0.5) / view.rows) * b.height,
   );
-
-  const beside = await page.evaluate(() => {
-    for (let x = 5; x < 24; x++)
-      for (let y = 3; y < 16; y++) setMonster(x, y, null);
-    for (let y = 0; y < MAXY; y++)
-      for (let x = 0; x < MAXX; x++)
-        if (monsterAt(x, y) && monsterAt(x, y).matches(LEMMING)) setMonster(x, y, null);
-    setMonster(12, 9, createMonster(GNOME));
-    setKnow(12, 9, KNOWALL);
-    paint();
-    return { moves: player.MOVESMADE, x: player.x, y: player.y };
-  });
-  await mapClick(page, 16, 8);
-  await expect(page.locator("#toast")).toContainText(
-    "A creature is near. Travel stopped.",
-  );
-  const after = await snap(page);
-  expect(after.moves).toBe(beside.moves);
-  expect([after.x, after.y]).toEqual([beside.x, beside.y]);
-});
-
-test("a deep-floor lemming injection stays a two-percent roll", async ({
-  page,
-}) => {
-  await start(page);
-  const result = await page.evaluate(() => {
-    level = 8;
-    const original = rnd;
-    const queue = [];
-    rnd = (value) => (queue.length ? queue.shift() : original(value));
-    try {
-      // Level 8's table cannot roll a lemming. The second rnd is the injection.
-      queue.push(1, 9, 1, 2, 1, 1, 1, 3);
-      return {
-        ularn: ULARN,
-        level,
-        formerTenPercent: makemonst(8),
-        twoPercent: makemonst(8),
-        onePercent: makemonst(8),
-        justOutside: makemonst(8),
-        lemming: LEMMING,
-      };
-    } finally {
-      rnd = original;
-    }
-  });
-  expect(result.ularn).toBe(true);
-  expect(result.level).toBe(8);
-  expect(result.formerTenPercent).not.toBe(result.lemming);
-  expect(result.twoPercent).toBe(result.lemming);
-  expect(result.onePercent).toBe(result.lemming);
-  expect(result.justOutside).not.toBe(result.lemming);
-});
+}
 
 test("automatic travel stops immediately when a step causes damage", async ({
   page,
@@ -281,8 +205,7 @@ test("quality switching, WebGL loss and restoration preserve gameplay", async ({
   expect(await page.evaluate(() => ularnGraphics.metrics().quality)).toBe(
     "cinematic",
   );
-  // Cinematic's post-processing is fetched on first use, so bloom follows shortly.
-  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().bloom)).toBe(true);
+  expect(await page.evaluate(() => ularnGraphics.metrics().bloom)).toBe(true);
   await page.locator("#resume-game").click();
   await page.screenshot({ path: "test-results/cinematic-town.png" });
   await page.evaluate(() => {
@@ -337,41 +260,10 @@ test("all creature and item models render; level changes release GPU resources",
     paint();
   });
   await page.screenshot({ path: "test-results/volcano-models.png" });
-  // three counts a geometry only once it is first drawn, and undead swap in
-  // rigged bodies as they load. Read only after a few frames and about a second
-  // of unchanged counts, or a body still loading looks like a leak.
-  async function settle(frames) {
-    let previous = null, same = 0;
-    await expect
-      .poll(async () => {
-        const m = await page.evaluate(() => ularnGraphics.metrics());
-        const reading = `${m.geometries}:${m.textures}`;
-        same = reading === previous ? same + 1 : 0;
-        previous = reading;
-        return m.renderedFrames >= frames + 3 && same >= 3;
-      }, { timeout: 15000, intervals: [300] })
-      .toBe(true);
-  }
-  await settle(0);
   async function cycle() {
-    const frames = await page.evaluate(() => ularnGraphics.metrics().renderedFrames);
     await page.evaluate(() => {
-      // Revisiting a floor adds random monsters (classic sethp), so each cycle
-      // would draw a bigger cast. Keep every floor's cast as first seen, so the
-      // counts compare the same scenes.
-      const cast = (window.__cycleCast ||= {});
       for (const l of [0, 1, 16, 20]) {
         newcavelevel(l);
-        const keys = [];
-        for (let x = 0; x < MAXX; x++)
-          for (let y = 0; y < MAXY; y++) {
-            const monster = monsterAt(x, y);
-            if (!monster) continue;
-            const key = `${x},${y},${monster.arg}`;
-            if (cast[l] && !cast[l].includes(key)) setMonster(x, y, null);
-            else keys.push(key);
-          }
-        cast[l] ||= keys;
         paint();
       }
     });
@@ -380,7 +272,6 @@ test("all creature and item models render; level changes release GPU resources",
         timeout: 15000,
       })
       .toBeGreaterThan(40);
-    await settle(frames);
     return page.evaluate(() => ularnGraphics.metrics());
   }
   await cycle();
@@ -403,7 +294,29 @@ test("clicking a building roof selects that building rather than the floor behin
     return home;
   });
   await page.locator("#camera-reset").click();
-  const point = await page.evaluate(({ x, y }) => ularnGraphics.projectTile(x, y + 0.5, 1.6), tile);
+  const s = await snap(page);
+  // Project the front roof into the viewport using the documented reset camera.
+  const offset = [2.8, 15.5, 8.5],
+    [ox, oy, oz] = offset,
+    length = Math.hypot(...offset),
+    horizontal = Math.hypot(ox, oz);
+  const relative = [tile.x - s.x - ox, 1.6 - oy, tile.y + 0.5 - s.y - oz];
+  const dot = (a, b) => a.reduce((v, n, i) => v + n * b[i], 0);
+  const depth = -dot(
+    relative,
+    offset.map((n) => n / length),
+  );
+  const right = [oz / horizontal, 0, -ox / horizontal];
+  const up = [
+    (-ox * oy) / (horizontal * length),
+    horizontal / length,
+    (-oz * oy) / (horizontal * length),
+  ];
+  const scale = 1000 / (2 * Math.tan((37 * Math.PI) / 360));
+  const point = {
+    x: 720 + (dot(relative, right) / depth) * scale,
+    y: 500 - (dot(relative, up) / depth) * scale,
+  };
   await page.mouse.move(point.x, point.y);
   await expect(page.locator("#tile-label")).toContainText(/home/i);
   await page.mouse.click(point.x, point.y);

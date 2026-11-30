@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("stairs stay on the walkable maze; canned doors are not rewritten", async ({
+test("stairs stay on the walkable maze graph; no orphan doors; classic density", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -42,15 +42,11 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
               [0, -1],
               [1, 0],
               [-1, 0],
-              [1, 1],
-              [1, -1],
-              [-1, 1],
-              [-1, -1],
             ]) {
               const nx = cx + dx,
                 ny = cy + dy,
                 nk = `${nx},${ny}`;
-              if (claimed.has(nk) || !networkPassable(nx, ny) || !playerCanStep(cx, cy, nx, ny)) continue;
+              if (claimed.has(nk) || !networkPassable(nx, ny)) continue;
               claimed.add(nk);
               comp.add(nk);
               q.push([nx, ny]);
@@ -73,74 +69,8 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
         open = 0,
         doors = 0,
         orphanDoors = 0,
-        unsealedThroats = 0,
-        diagonalBypass = 0,
         gold = 0,
         groundLoot = 0;
-      const isWall = (x, y) =>
-        inBounds(x, y) && itemAt(x, y).matches(OWALL);
-      const largestRect = (pred) => {
-        let bestA = 0;
-        for (let y0 = 1; y0 < MAXY - 1; y0++) {
-          for (let x0 = 1; x0 < MAXX - 1; x0++) {
-            if (!pred(x0, y0)) continue;
-            let maxW = MAXX - 1 - x0;
-            for (let y1 = y0; y1 < MAXY - 1; y1++) {
-              let w = 0;
-              while (w < maxW && pred(x0 + w, y1)) w++;
-              maxW = Math.min(maxW, w);
-              if (maxW === 0) break;
-              const a = maxW * (y1 - y0 + 1);
-              if (a > bestA) bestA = a;
-            }
-          }
-        }
-        return bestA;
-      };
-      const doorBypass = (x, y, axis) => {
-        const walk = (xx, yy) => isFloorish(xx, yy);
-        const sideA = axis === "ew" ? [[x - 1, y]] : [[x, y - 1]];
-        const sideB = axis === "ew" ? [[x + 1, y]] : [[x, y + 1]];
-        const near = (cells) => {
-          const out = [];
-          for (const [cx, cy] of cells) {
-            if (!walk(cx, cy)) continue;
-            out.push([cx, cy]);
-            for (const [dx, dy] of [
-              [-1, -1],
-              [0, -1],
-              [1, -1],
-              [-1, 0],
-              [1, 0],
-              [-1, 1],
-              [0, 1],
-              [1, 1],
-            ]) {
-              const nx = cx + dx,
-                ny = cy + dy;
-              if (nx === x && ny === y) continue;
-              if (walk(nx, ny)) out.push([nx, ny]);
-            }
-          }
-          return out;
-        };
-        const aCells = near(sideA);
-        const bSet = new Set(near(sideB).map(([bx, by]) => `${bx},${by}`));
-        for (const [ax, ay] of aCells) {
-          for (const [dx, dy] of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-          ]) {
-            const nx = ax + dx,
-              ny = ay + dy;
-            if (nx === x && ny === y) continue;
-            if (bSet.has(`${nx},${ny}`)) return true;
-          }
-        }
-        return false;
-      };
       for (let y = 0; y < MAXY; y++) {
         for (let x = 0; x < MAXX; x++) {
           const it = itemAt(x, y);
@@ -148,16 +78,11 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
           else open++;
           if (isDoor(it)) {
             doors++;
-            const ew = isFloorish(x - 1, y) && isFloorish(x + 1, y);
-            const ns = isFloorish(x, y - 1) && isFloorish(x, y + 1);
-            if (!ew && !ns) orphanDoors++;
-            else if (ew && !ns) {
-              if (!isWall(x, y - 1) || !isWall(x, y + 1)) unsealedThroats++;
-              if (doorBypass(x, y, "ew")) diagonalBypass++;
-            } else if (ns && !ew) {
-              if (!isWall(x - 1, y) || !isWall(x + 1, y)) unsealedThroats++;
-              if (doorBypass(x, y, "ns")) diagonalBypass++;
-            }
+            if (
+              !(isFloorish(x - 1, y) && isFloorish(x + 1, y)) &&
+              !(isFloorish(x, y - 1) && isFloorish(x, y + 1))
+            )
+              orphanDoors++;
           }
           if (it.matches(OGOLDPILE)) gold++;
           if (
@@ -190,10 +115,6 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
       const needUp =
         depth > 1 && (ULARN && depth == MAXLEVEL ? true : depth != MAXLEVEL);
       const home = depth === 1 ? findItemXY(OHOMEENTRANCE) : null;
-      const maxEmpty = largestRect(
-        (x, y) => itemAt(x, y).matches(OEMPTY),
-      );
-      const maxSolid = largestRect((x, y) => itemAt(x, y).matches(OWALL));
       return {
         label,
         depth,
@@ -201,13 +122,9 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
         open,
         doors,
         orphanDoors,
-        unsealedThroats,
-        diagonalBypass,
         gold,
         groundLoot,
         wallPct: Math.round((100 * walls) / (MAXX * MAXY)),
-        maxEmpty,
-        maxSolid,
         mainSize: main.size,
         downOnMain: needDown ? onMain(OSTAIRSDOWN, main) : true,
         upOnMain: needUp ? onMain(OSTAIRSUP, main) : true,
@@ -236,7 +153,7 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
       rows.push(analyze(7, "d7r" + i));
     }
 
-    /* Rock-enclosed stairs regression: run the current region repair before filling missing stairs. */
+    /* Rock-enclosed stairs regression: force a bad pocket then ensure harden clears it. */
     LEVELS[4] = null;
     newcavelevel(4);
     /* Carve a sealed 3×3 pocket and plant down stairs inside it. */
@@ -254,7 +171,7 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
     if (oldDown) setItem(oldDown.x, oldDown.y, OEMPTY);
     setItem(3, 3, OSTAIRSDOWN);
     const before = largest().has("3,3");
-    repairPlayableRegions(4);
+    ensureMazeConnectivity();
     ensureLevelStairs(4);
     const afterMain = largest();
     const afterDown = findItemXY(OSTAIRSDOWN);
@@ -268,6 +185,11 @@ test("stairs stay on the walkable maze; canned doors are not rewritten", async (
   });
 
   for (const r of report.rows) {
+    expect(r.orphanDoors, JSON.stringify(r)).toBe(0);
+    expect(r.open).toBeGreaterThan(200);
+    expect(r.open).toBeLessThan(900);
+    expect(r.wallPct).toBeGreaterThan(35);
+    expect(r.groundLoot, JSON.stringify(r)).toBeLessThan(70);
     expect(r.groundLoot, JSON.stringify(r)).toBeGreaterThan(10);
     expect(r.hasDown, JSON.stringify(r)).toBe(true);
     expect(r.hasUp, JSON.stringify(r)).toBe(true);

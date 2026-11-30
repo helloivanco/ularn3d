@@ -54,11 +54,6 @@ function createMonster(monst) {
     monster.mimiccounter = monst.mimiccounter ? monst.mimiccounter : 0;
   }
 
-  /* a loot goblin keeps its countdown to vanishing across a save and reload */
-  if (monst.lootGoblinTurns !== undefined) {
-    monster.lootGoblinTurns = monst.lootGoblinTurns;
-  }
-
   return monster;
 }
 
@@ -75,95 +70,7 @@ function monsterAt(x, y) {
 
 
 
-/*
- * One lemming on a floor. A second one cannot land within two tiles of the
- * first, so the eight tiles around the hero cannot fill up as a ring.
- * `moving` is a lemming already on the floor stepping to a new tile.
- * Stocking defers the cap so every rolled monster occupies its tile the way
- * 1.3.39 did. thinLemmings then leaves a single lemming.
- */
-const LEMMING_FLOOR_CAP = 1;
-const LEMMING_SEPARATION = 2;
-let deferLemmingCap = 0;
-
-function beginDeferredLemmingCap() {
-  deferLemmingCap++;
-}
-
-function endDeferredLemmingCap() {
-  if (deferLemmingCap > 0) deferLemmingCap--;
-  if (deferLemmingCap === 0) thinLemmings();
-}
-
-function isLemmingspecies(monster) {
-  if (!ULARN || monster == null) return false;
-  if (typeof monster === "number") return monster === LEMMING;
-  return monster.arg === LEMMING;
-}
-
-function lemmingCount() {
-  if (!LEVELS[level] || !LEVELS[level].monsters) return 0;
-  const grid = LEVELS[level].monsters;
-  let count = 0;
-  for (let y = 0; y < MAXY; y++) {
-    for (let x = 0; x < MAXX; x++) {
-      const monster = grid[x][y];
-      if (monster && monster.arg === LEMMING) count++;
-    }
-  }
-  return count;
-}
-
-function lemmingTooClose(x, y) {
-  if (!LEVELS[level] || !LEVELS[level].monsters) return false;
-  const grid = LEVELS[level].monsters;
-  for (let dy = -LEMMING_SEPARATION; dy <= LEMMING_SEPARATION; dy++) {
-    for (let dx = -LEMMING_SEPARATION; dx <= LEMMING_SEPARATION; dx++) {
-      if (dx === 0 && dy === 0) continue;
-      const mx = x + dx;
-      const my = y + dy;
-      if (!inBounds(mx, my)) continue;
-      const monster = grid[mx][my];
-      if (monster && monster.arg === LEMMING) return true;
-    }
-  }
-  return false;
-}
-
-/* Drop extras already on a floor, keeping the one nearest the hero. */
-function thinLemmings() {
-  if (!ULARN || !LEVELS) return;
-  for (let lev = 0; lev < LEVELS.length; lev++) {
-    const floor = LEVELS[lev];
-    if (!floor || !floor.monsters) continue;
-    const grid = floor.monsters;
-    const found = [];
-    for (let y = 0; y < MAXY; y++) {
-      for (let x = 0; x < MAXX; x++) {
-        const monster = grid[x][y];
-        if (monster && monster.arg === LEMMING) found.push({ x, y });
-      }
-    }
-    if (found.length <= LEMMING_FLOOR_CAP) continue;
-    let keep = 0;
-    if (lev === level && player) {
-      let best = Infinity;
-      for (let i = 0; i < found.length; i++) {
-        const dist = Math.max(Math.abs(found[i].x - player.x), Math.abs(found[i].y - player.y));
-        if (dist < best) {
-          best = dist;
-          keep = i;
-        }
-      }
-    }
-    for (let i = 0; i < found.length; i++) {
-      if (i === keep) continue;
-      grid[found[i].x][found[i].y] = null;
-    }
-  }
-}
-
-function setMonster(x, y, monster, placement, moving) {
+function setMonster(x, y, monster, placement) {
   if (!inBounds(x, y)) {
     debug(`setMonster(): bad args`, x, y, monster);
     return null;
@@ -172,18 +79,15 @@ function setMonster(x, y, monster, placement, moving) {
   if (!placement) {
     placement = OVERWRITE;
   }
-
-  const spawningLemmings = deferLemmingCap === 0 && !moving && isLemmingspecies(monster);
-  const lemmingTileOk = (tx, ty) => !spawningLemmings || (lemmingCount() < LEMMING_FLOOR_CAP && !lemmingTooClose(tx, ty));
-
+  
   if (placement === SCATTER || placement === EXACT_OR_SCATTER) {
     let dx, dy;
-    let ok = (placement === EXACT_OR_SCATTER) ? cgood(x, y, false, true) && lemmingTileOk(x, y) : false;
+    let ok = (placement === EXACT_OR_SCATTER) ? cgood(x, y, false, true) : false;
     for (let k = rnd(8), i = -8; i < 0 && !ok; i++, k++) /* choose direction, then try all */ {
       if (k > 8) k = 1; /* wraparound the diroff arrays */
       dx = x + diroffx[k];
       dy = y + diroffy[k];
-      if (cgood(dx, dy, false, true) && lemmingTileOk(dx, dy)) {
+      if (cgood(dx, dy, false, true)) {
         x = dx; /* if we can create here */
         y = dy;
         ok = true;
@@ -193,8 +97,6 @@ function setMonster(x, y, monster, placement, moving) {
       debug(`setMonster(): placement`, placement, ok, x, y, monster);
       return null;
     }
-  } else if (spawningLemmings && !lemmingTileOk(x, y)) {
-    return null;
   }
 
   if (monster instanceof Monster) {

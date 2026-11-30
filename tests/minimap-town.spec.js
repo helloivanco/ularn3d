@@ -26,187 +26,78 @@ const mapView = () => {
   };
 };
 
-test("the compact map shows the whole floor and stays put while the player moves", async ({ page }) => {
+test("the symbol map shows the entire floor and does not follow the player", async ({ page }) => {
   await start(page);
   const town = await page.evaluate(mapView);
   expect(town.overflow === "visible" || town.overflow === "hidden").toBeTruthy();
-  expect(town).toMatchObject({ x0: 0, y0: 0, cols: town.floor.width, rows: town.floor.height });
-  // Square tiles: the canvas takes the floor's own shape.
-  expect(Math.abs(town.height - town.width * town.floor.height / town.floor.width)).toBeLessThan(2);
-  expect(town.width).toBeGreaterThan(280);
+  expect(town.cols).toBeGreaterThanOrEqual(18);
+  expect(town.rows).toBeGreaterThanOrEqual(18);
+  expect(town.cell).toBeGreaterThanOrEqual(12);
+  const afterWalk = await page.evaluate(() => {
+    const origin = { x: player.x, y: player.y };
+    ularn.key("l");
+    ularn.key("j");
+    ularn.key("l");
+    paint();
+    const map = document.getElementById("minimap");
+    return {
+      moved: player.x !== origin.x || player.y !== origin.y,
+      x0: +map.dataset.x0,
+      y0: +map.dataset.y0,
+      cols: +map.dataset.cols,
+      rows: +map.dataset.rows,
+    };
+  });
+  expect(afterWalk.moved).toBe(true);
+  expect(afterWalk).toMatchObject({
+    x0: town.x0,
+    y0: town.y0,
+    cols: town.cols,
+    rows: town.rows,
+  });
 
   const dungeon = await page.evaluate(() => {
-    newcavelevel(2);
     for (let x = 0; x < MAXX; x++)
       for (let y = 0; y < MAXY; y++) setKnow(x, y, KNOWALL);
-    const map = document.getElementById("minimap");
-    const view = () => {
-      const cell = map.width / +map.dataset.columns, rows = map.height / +map.dataset.rows;
-      const [r, g, b] = map.getContext("2d").getImageData(Math.round((player.x + .5) * cell), Math.round((player.y + .5) * rows), 1, 1).data;
-      return { x0: +map.dataset.x0, y0: +map.dataset.y0, cols: +map.dataset.cols, rows: +map.dataset.rows,
-        size: [map.width, map.height], marker: [r, g, b], at: [player.x, player.y] };
-    };
-    player.x = 6; player.y = 6; paint();
-    const first = view();
-    player.x = MAXX - 4; player.y = MAXY - 4; paint();
-    return { first, after: view(), size: { width: MAXX, height: MAXY } };
-  });
-  // The frame never scrolls or recenters: the gold marker moves across it.
-  expect(dungeon.first).toMatchObject({ x0: 0, y0: 0, cols: dungeon.size.width, rows: dungeon.size.height });
-  expect(dungeon.after).toMatchObject({ x0: 0, y0: 0, cols: dungeon.size.width, rows: dungeon.size.height, size: dungeon.first.size });
-  expect(dungeon.first.marker).toEqual([244, 214, 146]);
-  expect(dungeon.after.marker).toEqual([244, 214, 146]);
-  await page.locator("#map-expand").click();
-  const expanded = await page.locator("#expanded-map").evaluate(map => ({
-    x0: +map.dataset.x0, y0: +map.dataset.y0, cols: +map.dataset.cols, rows: +map.dataset.rows,
-  }));
-  expect(expanded).toEqual({ x0: 0, y0: 0, cols: dungeon.size.width, rows: dungeon.size.height });
-});
-
-test("found stairs point the way from the player: green up, red down", async ({ page }) => {
-  await start(page);
-  const compass = await page.evaluate(() => {
     newcavelevel(2);
+    player.x = 6;
+    player.y = 6;
     for (let x = 0; x < MAXX; x++)
-      for (let y = 0; y < MAXY; y++) {
-        setItem(x, y, x < 4 || x > 22 || y < 3 || y > 15 ? OWALL : OEMPTY);
-        setMonster(x, y, null);
-        setKnow(x, y, KNOWALL);
-      }
-    setItem(18, 8, OSTAIRSUP);
-    setItem(10, 14, OSTAIRSDOWN);
-    setKnow(18, 8, 0);
-    setKnow(10, 14, 0);
-    player.x = 10; player.y = 8; paint();
+      for (let y = 0; y < MAXY; y++) setKnow(x, y, KNOWALL);
+    paint();
     const map = document.getElementById("minimap");
-    const read = () => JSON.parse(map.dataset.compass);
-    // A pixel on an arrow's shaft, just past the player's marker.
-    const along = (degrees) => {
-      const cell = map.width / +map.dataset.columns, unit = Math.min(2, devicePixelRatio || 1);
-      const radius = Math.max(cell * .85, 3.5 * unit), reach = radius + 6 * unit, angle = degrees * Math.PI / 180;
-      const x = (player.x + .5) * cell + Math.cos(angle) * reach, y = (player.y + .5) * map.height / +map.dataset.rows + Math.sin(angle) * reach;
-      return [...map.getContext("2d").getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3);
+    const first = {
+      x0: +map.dataset.x0,
+      y0: +map.dataset.y0,
+      cols: +map.dataset.cols,
+      rows: +map.dataset.rows,
+      cell: map.getBoundingClientRect().width / +map.dataset.cols,
     };
-    const unseen = read();
-    setKnow(18, 8, KNOWALL); paint();
-    const upOnly = read(), upShaft = along(0);
-    setKnow(10, 14, KNOWALL); paint();
-    const both = read(), downShaft = along(90);
-    // Walk past the stairs: the arrows turn to keep pointing at them.
-    player.x = 20; player.y = 12; paint();
-    const moved = read(), movedUp = along(moved[0].angle);
-    return { unseen, upOnly, upShaft, both, downShaft, moved, movedUp };
+    player.x = MAXX - 4;
+    player.y = MAXY - 4;
+    paint();
+    return {
+      first,
+      after: {
+        x0: +map.dataset.x0,
+        y0: +map.dataset.y0,
+        cols: +map.dataset.cols,
+        rows: +map.dataset.rows,
+      },
+      size: { width: MAXX, height: MAXY },
+    };
   });
-  expect(compass.unseen).toEqual([]);
-  expect(compass.upOnly).toEqual([{ direction: "up", x: 18, y: 8, angle: 0 }]);
-  expect(compass.upShaft).toEqual([110, 207, 122]);
-  expect(compass.both).toEqual([{ direction: "up", x: 18, y: 8, angle: 0 }, { direction: "down", x: 10, y: 14, angle: 90 }]);
-  expect(compass.downShaft).toEqual([224, 112, 112]);
-  expect(compass.moved).toEqual([{ direction: "up", x: 18, y: 8, angle: -117 }, { direction: "down", x: 10, y: 14, angle: 169 }]);
-  expect(compass.movedUp).toEqual([110, 207, 122]);
-});
-
-test("charting a way says so once and lights the map in its arrow's color", async ({ page }) => {
-  await start(page);
-  const notices = () => page.locator(".notice", { hasText: "A way down found" });
-  // Arriving: nothing is announced for what the floor already shows.
-  await page.evaluate(() => {
-    newcavelevel(2);
-    for (let x = 0; x < MAXX; x++)
-      for (let y = 0; y < MAXY; y++) {
-        setItem(x, y, x < 4 || x > 22 || y < 3 || y > 15 ? OWALL : OEMPTY);
-        setMonster(x, y, null);
-        setKnow(x, y, KNOWALL);
-      }
-    setItem(18, 8, OSTAIRSDOWN);
-    setKnow(18, 8, 0);
-    player.x = 10; player.y = 8; paint();
+  expect(dungeon.first.cols).toBe(dungeon.size.width);
+  expect(dungeon.first.rows).toBe(dungeon.size.height);
+  expect(dungeon.first.x0).toBe(0);
+  expect(dungeon.first.y0).toBe(0);
+  expect(dungeon.first.cell).toBeGreaterThanOrEqual(12);
+  expect(dungeon.after).toEqual({
+    x0: dungeon.first.x0,
+    y0: dungeon.first.y0,
+    cols: dungeon.first.cols,
+    rows: dungeon.first.rows,
   });
-  await expect(page.locator(".notice", { hasText: /A way (up|down) found/ })).toHaveCount(0);
-  // Seeing the stairs: one notice, and the map panel glows red.
-  await page.evaluate(() => { setKnow(18, 8, KNOWALL); paint(); });
-  await expect(notices()).toHaveCount(1);
-  await expect(notices()).toContainText("red arrow");
-  await expect(page.locator(".map-panel")).toHaveClass(/way-found.*down|down.*way-found/);
-  // Walking about the same floor does not repeat it.
-  await page.evaluate(() => { player.x = 12; paint(); player.x = 10; paint(); });
-  await expect(notices()).toHaveCount(1);
-});
-
-test("a real descent: arrows appear only once stairs are seen, and keep pointing at them", async ({ page }) => {
-  test.setTimeout(150000);
-  await start(page);
-  // Every stop: the map holds still, each arrow belongs to a charted way and
-  // points at it from the hero, and every charted way has its arrow.
-  const check = () => page.evaluate(() => {
-    const map = document.getElementById("minimap"), compass = JSON.parse(map.dataset.compass);
-    const snap = ularn.snapshot(), problems = [];
-    if (+map.dataset.x0 || +map.dataset.y0 || +map.dataset.columns !== MAXX || +map.dataset.rows !== MAXY) problems.push("map moved");
-    const ways = { up: [5, 56, 93], down: [13, 54] };
-    for (const arrow of compass) {
-      const tile = snap.tiles.find((t) => t.x === arrow.x && t.y === arrow.y);
-      if (!tile || !(getKnow(arrow.x, arrow.y) & HAVESEEN)) problems.push(`${arrow.direction} arrow to an unseen tile`);
-      if (!ways[arrow.direction].includes(tile?.id)) problems.push(`${arrow.direction} arrow to a non-exit`);
-      const want = Math.round(Math.atan2(arrow.y - player.y, arrow.x - player.x) * 180 / Math.PI);
-      if (arrow.angle !== want) problems.push(`${arrow.direction} arrow at ${arrow.angle}, not ${want}`);
-    }
-    for (const [direction, ids] of Object.entries(ways)) {
-      const charted = snap.tiles.some((t) => ids.includes(t.id) && !t.stair?.blocked && (t.x !== player.x || t.y !== player.y));
-      if (charted !== compass.some((arrow) => arrow.direction === direction)) problems.push(`${direction}: charted ${charted}, arrow ${!charted}`);
-    }
-    return { level, at: [player.x, player.y], arrows: compass.map((a) => a.direction).sort().join(","), problems };
-  });
-  // Exploring stops for creatures, never opens doors and never crosses a known
-  // trap (a revealed one in a corridor walls off the rest), so keep the way clear.
-  // Arriving keeps the hero's x,y, and a new floor is built under them; the
-  // wand of wonder escapes a trapdoor there instead of dropping another floor.
-  const calm = () => page.evaluate(() => {
-    player.HP = player.HPMAX = 2000;
-    if (!isCarrying(OWWAND)) take(createObject(OWWAND));
-    for (let x = 0; x < MAXX; x++) for (let y = 0; y < MAXY; y++) {
-      if (monsterAt(x, y) && Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) <= 6) setMonster(x, y, null);
-      if (itemAt(x, y).matches(OCLOSEDDOOR)) setItem(x, y, createObject(OOPENDOOR));
-      const item = itemAt(x, y);
-      if (item.isTrap() || [OIVTRAPDOOR, OIVDARTRAP, OIVTELETRAP].some((trap) => item.matches(trap))) setItem(x, y, OEMPTY);
-    }
-  });
-  const explore = async (until) => {
-    const seen = [];
-    for (let i = 0; i < 40; i++) {
-      await calm();
-      await page.locator("#explore").click();
-      await expect.poll(() => page.evaluate(() => !activeExplorer), { timeout: 20000 }).toBe(true);
-      const view = await check();
-      expect(view.problems, JSON.stringify(view)).toEqual([]);
-      seen.push(view);
-      if (until(view)) break;
-    }
-    return seen;
-  };
-
-  // Into the caves through the entrance: the red arrow already points there in town.
-  expect((await check()).arrows).toBe("down");
-  await calm();
-  await page.keyboard.press(">");
-  await expect.poll(() => page.evaluate(() => itemAt(player.x, player.y).matches(OENTRANCE))).toBe(true);
-  await page.keyboard.press(">");
-  await expect.poll(() => page.evaluate(() => level)).toBe(1);
-  const arrival = await check();
-  expect(arrival.problems).toEqual([]);
-  const depth1 = await explore((view) => view.arrows.includes("down"));
-  expect(depth1.at(-1).arrows).toContain("down");
-
-  // A new floor: nothing is charted on arrival, so no arrows until exploring finds a way.
-  await calm();
-  await page.evaluate(() => { const down = ularn.snapshot().tiles.find((t) => t.id === 13); player.x = down.x; player.y = down.y; paint(); });
-  await page.keyboard.press(">");
-  await expect.poll(() => page.evaluate(() => level)).toBe(2);
-  const fresh = await check();
-  expect(fresh.problems).toEqual([]);
-  const charted = await page.evaluate(() => ularn.snapshot().tiles.filter((t) => [5, 13].includes(t.id)).length);
-  if (!charted) expect(fresh.arrows).toBe("");
-  const depth2 = await explore((view) => view.arrows === "down,up");
-  expect(depth2.some((view) => view.arrows)).toBe(true);
 });
 
 test("the D1 town exit is reachable and returns the player to town every time", async ({ page }) => {

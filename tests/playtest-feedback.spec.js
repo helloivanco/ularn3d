@@ -69,7 +69,7 @@ test("dungeon floors are 57 by 20 and town is a smaller square", async ({ page }
   expect(shape.town.stores).toBeGreaterThan(0);
 });
 
-test("character stats sit beside the adventurer frame and the compact map stays readable", async ({ page }) => {
+test("character stats sit beside the adventurer frame and the map shows the whole floor", async ({ page }) => {
   await start(page);
   await page.evaluate(() => {
     setItem(player.x + 1, player.y, createObject(OBOOK, 1));
@@ -78,10 +78,10 @@ test("character stats sit beside the adventurer frame and the compact map stays 
   });
   await page.waitForTimeout(400);
   await expect(page.locator("#attributes")).toBeVisible();
-  await expect(page.locator("#spell-count")).toHaveText(/Spells\s*\d+\/\d+/i);
-  await expect(page.locator("#xp-count")).toHaveText(/\d+\/\d+\s*XP/);
+  await expect(page.locator("#spell-count")).toHaveText(/Spells\s*:\s*\d+\/\d+/);
+  await expect(page.locator("#xp-count")).toHaveText(/Exp\s*:\s*\d+\/\d+/);
   await expect(page.locator("#xp-title")).toHaveText(/novice explorer/i);
-  await expect(page.locator("#attributes")).toHaveText(/STR\s*\d+\s*INT\s*\d+\s*WIS\s*\d+\s*CON\s*\d+\s*DEX\s*\d+/);
+  await expect(page.locator("#attributes")).toHaveText(/STR=\d+\s+INT=\d+\s+WIS=\d+\s+CON=\d+\s+DEX=\d+/);
   await expect(page.locator("#gold")).toBeVisible();
   const layout = await page.evaluate(() => {
     const box = document.getElementById("info-boxes").getBoundingClientRect();
@@ -110,7 +110,7 @@ test("character stats sit beside the adventurer frame and the compact map stays 
       xpBesideStats: xpBox.left >= document.getElementById("stat-box").getBoundingClientRect().right - 4,
       journalMoved: journal.left >= box.right - 8,
       spellAboveStats: document.getElementById("spell-count").getBoundingClientRect().bottom <= stats.top + 2,
-      spellLarger: parseFloat(getComputedStyle(document.getElementById("spell-count-value")).fontSize) >
+      spellLarger: parseFloat(getComputedStyle(document.getElementById("spell-count")).fontSize) >
         parseFloat(getComputedStyle(document.getElementById("attributes")).fontSize),
       cellWidth: mapBox.width / cols,
       cellHeight: mapBox.height / rows,
@@ -122,22 +122,21 @@ test("character stats sit beside the adventurer frame and the compact map stays 
   });
   expect(layout.statsVisible).toBe(true);
   expect(layout.xpVisible).toBe(true);
-  expect(layout.labels).toMatch(/^STR \d+ INT \d+ WIS \d+ CON \d+ DEX \d+$/);
-  expect(layout.spells).toBe(`SPELLS ${layout.mana}/${layout.manaMax}`);
-  expect(layout.xp).toBe(`${layout.snapXp}/${layout.snapXpNext} XP`);
-  expect(layout.title.toLowerCase()).toBe("novice explorer");
+  expect(layout.labels).toMatch(/^STR=\d+ INT=\d+ WIS=\d+ CON=\d+ DEX=\d+$/);
+  expect(layout.spells).toBe(`Spells : ${layout.mana}/${layout.manaMax}`);
+  expect(layout.xp).toBe(`Exp : ${layout.snapXp}/${layout.snapXpNext}`);
+  expect(layout.title).toBe("novice explorer");
   expect(layout.manaMeter).toBe(`${layout.mana} / ${layout.manaMax}`);
   expect(layout.spellAboveStats).toBe(true);
   expect(layout.spellLarger).toBe(true);
   expect(layout.besideHero).toBe(true);
   expect(layout.xpBesideStats).toBe(true);
   expect(layout.journalMoved).toBe(true);
-  // The compact map holds the whole floor in square tiles.
-  expect(layout.cols).toBe(layout.mapWidth);
-  expect(layout.cellWidth).toBeGreaterThanOrEqual(4);
-  expect(Math.abs(layout.cellWidth - layout.cellHeight)).toBeLessThan(.2);
+  expect(layout.cellWidth).toBeGreaterThanOrEqual(12);
+  expect(layout.cellHeight).toBeGreaterThanOrEqual(12);
   expect(layout.boxWidth).toBeGreaterThan(240);
   expect(layout.boxWidth).toBeLessThan(760);
+  expect(layout.cols).toBeGreaterThanOrEqual(18);
   await page.screenshot({ path: "test-results/hud_stats_beside_hero.png" });
 });
 
@@ -161,16 +160,13 @@ test("camera starts facing north and keeps orbit across floor transitions", asyn
     offset: ularnGraphics.metrics().cameraOffset,
   }));
   expect(cave.level).toBe(1);
-  // Caves keep their own closer zoom; the orbit (yaw) carries over unchanged.
-  const yaw = ([x, , z]) => Math.atan2(x, z);
-  expect(Math.abs(yaw(cave.offset) - yaw(turned))).toBeLessThan(0.01);
-  const caveTurned = cave.offset;
+  cave.offset.forEach((value, index) => expect(Math.abs(value - turned[index])).toBeLessThan(0.05));
   await page.evaluate(() => {
     newcavelevel(2);
     paint();
   });
   const nextFloor = await page.evaluate(() => ularnGraphics.metrics().cameraOffset);
-  nextFloor.forEach((value, index) => expect(Math.abs(value - caveTurned[index])).toBeLessThan(0.05));
+  nextFloor.forEach((value, index) => expect(Math.abs(value - turned[index])).toBeLessThan(0.05));
   await page.screenshot({ path: "test-results/dungeon_camera_after_floor_change.png" });
 });
 

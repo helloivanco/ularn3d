@@ -9,10 +9,6 @@ const KNOWALL = (HAVESEEN | KNOWHERE);
 
 
 function paint() {
-  if (ENGINE_HOST && ENGINE_HOST.skipPaint) {
-    DEBUG_PAINT++;
-    return;
-  }
   if (mazeMode) {
     drawmaze();
     botside();
@@ -632,12 +628,6 @@ function moveplayer(dir) {
     return 0;
   }
 
-  /* Closed doors seal their throat: no diagonal corner-cut past them. */
-  if (player.WTW == 0 && closedDoorBlocksDiagonal(player.x, player.y, k, m)) {
-    nomove = NOMOVE;
-    return 0;
-  }
-
   if (item.matches(OHOMEENTRANCE)) {
     // D1 spawn is on the south border; town is a centered plaza. Move onto
     // the plaza before loading town so positionplayer is not left in walls.
@@ -646,10 +636,6 @@ function moveplayer(dir) {
     player.y = Math.floor((b.y0 + b.y1) / 2);
     newcavelevel(0);
     moveNear(OENTRANCE, false);
-    return 0;
-  }
-
-  if (typeof allyBlocksMove === "function" && allyBlocksMove(k, m)) {
     return 0;
   }
 
@@ -813,11 +799,6 @@ function parse_see_spells(key) {
 
 
 
-function trimJournalLog() {
-  if (!LOG || LOG.length <= LOG_JOURNAL_CAP) return;
-  LOG.splice(0, LOG.length - LOG_JOURNAL_CAP);
-}
-
 function updateLog(text, hint) {
 
   // BUGFIX FOR PUTTING EMPTY STRINGS INTO DYNAMO
@@ -831,7 +812,6 @@ function updateLog(text, hint) {
     text = `${text} ${hint}`;
   }
   LOG.push(text);
-  trimJournalLog();
 }
 
 

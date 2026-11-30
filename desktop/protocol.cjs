@@ -3,24 +3,6 @@ const { createHash } = require("node:crypto");
 
 const APP_ORIGIN = "ularn://game";
 const SCHEME = "ularn";
-function scoreOrigin(projectURL) {
-  try {
-    const url = new URL(projectURL);
-    return url.protocol === "https:" && !url.username && !url.password &&
-      url.pathname === "/" && !url.search && !url.hash ? url.origin : null;
-  } catch { return null; }
-}
-
-function isScoreboardRequest(value, method, projectURL) {
-  if (!["GET", "POST", "OPTIONS"].includes(method)) return false;
-  try {
-    const url = new URL(value);
-    return url.origin === scoreOrigin(projectURL) && !url.username && !url.password &&
-      !url.hash && url.pathname === "/rest/v1/ularn_scores";
-  } catch {
-    return false;
-  }
-}
 
 function isLocalURL(value) {
   try {
@@ -59,12 +41,12 @@ const types = {
   ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
   ".webp": "image/webp", ".ico": "image/x-icon", ".woff": "font/woff",
   ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf",
-  ".wav": "audio/wav", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".flac": "audio/flac",
+  ".wav": "audio/wav", ".mp3": "audio/mpeg", ".ogg": "audio/ogg",
   ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8",
   ".md": "text/plain; charset=utf-8",
 };
 
-function assetHeaders(file, projectURL) {
+function assetHeaders(file) {
   const legacyPage = file.endsWith(`${path.sep}larn_local.html`);
   // The optional vendored classic page initializes through an inline script.
   // The 3D page only needs its existing context-recovery button's handler.
@@ -76,9 +58,7 @@ function assetHeaders(file, projectURL) {
       "default-src 'self'", `script-src 'self'${legacyPage ? " 'unsafe-inline'" : ""}`,
       `script-src-attr ${legacyPage ? "'unsafe-inline'" : `'unsafe-hashes' 'sha256-${reloadHash}'`}`,
       "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-      // blob: lets three.js decode the textures embedded in its .glb models, which it
-      // fetches from blob URLs the page makes itself; without it every model drew white.
-      "font-src 'self' data:", "media-src 'self' blob:", `connect-src 'self' blob:${scoreOrigin(projectURL) ? ` ${scoreOrigin(projectURL)}` : ""}`,
+      "font-src 'self' data:", "media-src 'self' blob:", "connect-src 'self'",
       "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'",
       "frame-src 'none'", "frame-ancestors 'none'", "form-action 'none'",
     ].join("; "),
@@ -86,4 +66,4 @@ function assetHeaders(file, projectURL) {
   };
 }
 
-module.exports = { APP_ORIGIN, SCHEME, isLocalURL, isScoreboardRequest, resolveAssetPath, assetHeaders };
+module.exports = { APP_ORIGIN, SCHEME, isLocalURL, resolveAssetPath, assetHeaders };

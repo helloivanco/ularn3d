@@ -2,8 +2,7 @@
 
 Generated with the built-in image generation tool on September 18, 2026.
 
-The generated originals live in `docs/art/items/*.png` (256×256). The game ships them baked to
-`public/art/items/*.webp` by `node scripts/bake-item-art.mjs` (below). Presentation-only
+Assets live in `public/art/items/*.png` (transparent PNGs, 256×256). Presentation-only
 floor replacements for weapons, armor, rings, consumables, artifacts, and gems in the
 3D game. Original engine item identities, attributes, behavior, spawn rules, and classic
 `public/engine/img/o{id}.png` sprites remain unchanged. Each texture is loaded once and
@@ -11,35 +10,8 @@ shared. Camera-facing planes mirror left/right as the overhead camera orbits, ma
 the monster art convention (single view, not eight-direction sheets).
 
 Potions (`id` 42) select art by `arg` only after the potion is discovered.
-Undiscovered potions share `/art/items/potion-unknown.webp`. Scrolls (`id` 41)
+Undiscovered potions share `/art/items/potion-unknown.png`. Scrolls (`id` 41)
 still select art by `arg` from the full scroll table.
-
-## Baked normalization
-
-The generated PNGs did not come back with clean alpha. About 80 of 100 carry an opaque pale card
-or a baked fake checkerboard, and ring holes keep that checker inside the band.
-`scripts/bake-item-art.mjs` strips it with `stripPaleSpriteBackground` (`scripts/sprite-cleanup.mjs`),
-bleeds edge colors into the cleared pixels, and writes WebP (quality 90, lossless alpha). Until
-1.8.2 the game did this in the browser for every sprite; baking it took the art from 11.9 MB to
-1.4 MB and the pixel pass off the main thread. The strip:
-
-1. A 4-connected flood from the image edges through transparent or neutral pale pixels (channel
-   spread ≤ 12, brightness ≥ 168). It cannot slip through a one-pixel diagonal outline, and tinted
-   pale art such as the lavender see-invisible bottle is not card.
-2. Enclosed regions are cleared only when they are a sharp two-tone neutral checker (≥ 12% sharp
-   neighbor steps, ≥ 15% light and ≥ 15% mid tones) ringed mostly (≥ 35%) by dark or saturated item
-   pixels. Polished armor highlights and the amulet's glass sit inside bright material and stay.
-
-Audited on October 26, 2026 across all 100 sprites. No outer card is left in any image frame.
-The update repaired the diamond's facets, the dagger, long sword, two-handed sword and sunsword
-blades, the plate and stainless armor highlights, the forgetfulness and see-invisible potions
-(the latter had been almost entirely erased) and the hand of fear. It also opened the holes of
-the energy ring, seven other rings and the belt of striking. The amulet of invisibility's small
-chain loop still shows a little pale card.
-
-[Old and new strip side by side](../screenshots/loot/strip-before-after.png) ·
-[Loot in Auto caves](../screenshots/loot/loot-auto.png) ·
-[Loot in Cinematic caves](../screenshots/loot/loot-cinematic.png)
 
 ## Shared generation prompt pattern
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0c1417" />
-    <title>Ularn 3D — The Caves Below</title>
+    <title>Ularn 3D — The Caves Below | Free Roguelike</title>
     <meta
       name="description"
       content="Ularn 3D is a free turn-based dungeon crawler in an overhead 3D world. Descend twenty floors, choose among eight classes, play in your browser, or download for Windows."
@@ -20,21 +20,21 @@
     <script src="/site/site.js" defer></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Ularn 3D — The Caves Below" />
-    <meta property="og:title" content="Ularn 3D — The Caves Below" />
+    <meta property="og:title" content="Ularn 3D — The Caves Below | Free Roguelike" />
     <meta
       property="og:description"
       content="A free turn-based dungeon crawler with eight classes and twenty floors. Play online or download the Windows edition."
     />
     <meta property="og:url" content="https://ularn-3d.vercel.app/" />
     <meta property="og:image" content="https://ularn-3d.vercel.app/social/ularn.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="1000" />
     <meta
       property="og:image:alt"
-      content="Ularn 3D torchlit cave room where a knight fights a skeleton beside a jackal, a chest, a potion, a sapphire and gold"
+      content="Ularn 3D overhead town view with symbol map, inventory, and adventure controls"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Ularn 3D — The Caves Below" />
+    <meta name="twitter:title" content="Ularn 3D — The Caves Below | Free Roguelike" />
     <meta
       name="twitter:description"
       content="Explore twenty floors with eight classes in a free turn-based dungeon crawler. Play online or download for Windows."
@@ -42,7 +42,7 @@
     <meta name="twitter:image" content="https://ularn-3d.vercel.app/social/ularn.png" />
     <meta
       name="twitter:image:alt"
-      content="Ularn 3D torchlit cave room where a knight fights a skeleton beside a jackal, a chest, a potion, a sapphire and gold"
+      content="Ularn 3D overhead town view with symbol map, inventory, and adventure controls"
     />
     <script type="application/ld+json">
       {
@@ -79,8 +79,6 @@
             "screenshot": [
               "https://ularn-3d.vercel.app/screenshots/town.jpg",
               "https://ularn-3d.vercel.app/screenshots/dungeon.jpg",
-              "https://ularn-3d.vercel.app/screenshots/halls.jpg",
-              "https://ularn-3d.vercel.app/screenshots/volcano.jpg",
               "https://ularn-3d.vercel.app/social/ularn.png"
             ],
             "image": "https://ularn-3d.vercel.app/social/ularn.png",
@@ -97,27 +95,66 @@
   </head>
   <body class="page-home">
     <a class="skip-link" href="#main">Skip to content</a>
-    <site-header variant="hero"></site-header>
+    <header class="site-header site-header--hero">
+      <a class="brand" href="/" aria-label="Ularn 3D home">
+        <img src="/favicon.svg" width="38" height="38" alt="" />
+        <span class="brand-word">ULARN 3D<small>THE CAVES BELOW</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/about/">About</a>
+        <a href="/changelog/">What’s New</a>
+        <a class="nav-cta" href="/play/">Play free <span aria-hidden="true">↗</span></a>
+        <a
+          class="nav-cta nav-cta--secondary web-only"
+          href="/downloads/Ularn.windows.exe"
+          aria-label="Download Ularn 3D for Windows, version __APP_VERSION__"
+          >Download for Windows</a
+        >
+      </nav>
+    </header>
 
     <main id="main">
       <section class="home-hero" id="home-hero" aria-labelledby="home-brand">
-        <div id="world" class="home-hero-world" role="img" aria-label="Ularn’s town, with its shops and entrance to the caves"></div>
+        <div id="world" class="home-hero-world" aria-label="Interactive 3D town preview"></div>
         <div class="home-hero-veil" aria-hidden="true"></div>
         <div id="home-loading" class="home-loading" role="status">Preparing the caves…</div>
 
+        <aside class="hero-panel hero-panel--stats" aria-hidden="true">
+          <div class="hero-panel-heading"><span>Adventurer</span><span>LV 1 · Rogue</span></div>
+          <div class="hero-meters">
+            <div><span>HP</span><i style="--fill:100%"></i><strong>12/12</strong></div>
+            <div><span>POWER</span><i style="--fill:100%"></i><strong>1/1</strong></div>
+          </div>
+          <div class="hero-attrs">
+            <span>ARM 4</span><span>WPN 5</span><span>INT 12</span><span>WIS 10</span><span>DEX 16</span><span>CHA 11</span>
+          </div>
+        </aside>
+
+        <aside class="hero-panel hero-panel--map" aria-hidden="true">
+          <div class="hero-panel-heading"><span>Charted territory</span><span>SURFACE</span></div>
+          <div class="hero-minimap" aria-hidden="true"></div>
+          <div class="hero-map-legend"><span>You</span><span>Landmark</span><span>Creature</span></div>
+        </aside>
+
+        <aside class="hero-panel hero-panel--quest" aria-hidden="true">
+          <div class="hero-panel-heading"><span>Your expedition</span></div>
+          <p class="hero-quest-title">A cure for your child.</p>
+          <p>Seek the Eye of Larn in the deepest dungeon. Then brave the volcano for the cure.</p>
+          <p class="hero-quest-time">400 mobuls remain</p>
+        </aside>
+
         <div class="home-hero-copy">
           <h1 class="home-brand" id="home-brand">ULARN <span class="edition">3D</span><span class="tagline">THE CAVES BELOW</span></h1>
-          <p class="home-headline">A quiet town.<br />A perilous descent.</p>
-          <p class="lede">Your child needs a cure. Choose a calling, brave twenty floors, and bring it home.</p>
-          <p class="home-facts">Free to play <span>·</span> No account needed <span>·</span> Turn based</p>
+          <p class="home-headline">A classic dungeon crawl, seen from above.</p>
+          <p class="lede">Eight classes. Twenty floors. Time moves only when you do.</p>
           <div class="cta-row">
             <a class="button primary" href="/play/">Play in your browser <span aria-hidden="true">↗</span></a>
             <a
               class="button secondary web-only"
               id="download-windows"
               href="/downloads/Ularn.windows.exe"
-              aria-label="Download Ularn 3D for Windows"
-              >Download for Windows <small>Offline play</small></a
+              aria-label="Download Ularn 3D for Windows, version __APP_VERSION__"
+              >Download for Windows <small>v__APP_VERSION__</small></a
             >
           </div>
         </div>
@@ -126,75 +163,40 @@
       <section class="section wrap reveal" aria-labelledby="see-title">
         <p class="section-kicker">See the caves</p>
         <h2 id="see-title">Town above. Depths beneath.</h2>
-        <p class="support">Stock up in town. Find your way through the caves. Every turn is yours to take.</p>
+        <p class="support">
+          Prepare among shops and landmarks, then descend floor by floor through stone halls and volcanic heat.
+        </p>
         <div class="gallery gallery--pair">
           <figure>
             <img
               src="/screenshots/town.jpg"
               width="1600"
-              height="900"
-              alt="Ularn 3D town in late-afternoon sun: a knight on the stone paths between the shops, the College and the glowing volcano shaft, with long shadows across the lawns"
+              height="720"
+              alt="Ularn 3D town view with the adventurer at the cave entrance beside the college"
               loading="lazy"
             />
-            <figcaption>Prepare above. Shops, supplies, and a way into the caves.</figcaption>
+            <figcaption>The surface town — shops, landmarks, and the cave mouth waiting beyond.</figcaption>
           </figure>
           <figure>
             <img
               src="/screenshots/dungeon.jpg"
               width="1600"
-              height="900"
-              alt="Ularn 3D torchlit cave room: a knight trades blows with a skeleton by lantern light, casting shadows across the flagstones, while a jackal closes in near a potion, a sapphire and gold"
+              height="720"
+              alt="Ularn 3D cave room on depth 3 with a jackal and a kobold beside the adventurer, gold, and a scroll"
               loading="lazy"
             />
-            <figcaption>Explore below. Torchlit rooms, restless dead, and twenty floors to discover.</figcaption>
-          </figure>
-          <figure>
-            <img
-              src="/screenshots/halls.jpg"
-              width="1600"
-              height="900"
-              alt="Ularn 3D deep hall: a knight fights a vampire before a jewelled throne, a candlelit altar and a statue, with a wraith, a gelatinous cube and the glowing cure potion"
-              loading="lazy"
-            />
-            <figcaption>Go deeper. Thrones, altars and vampires, and the cure waiting somewhere below.</figcaption>
-          </figure>
-          <figure>
-            <img
-              src="/screenshots/volcano.jpg"
-              width="1600"
-              height="900"
-              alt="Ularn 3D volcano floor of cracked basalt glowing with lava: a knight strikes at a red dragon while a bronze dragon and a hellhound close in by a sphere of annihilation"
-              loading="lazy"
-            />
-            <figcaption>Brave the volcano. Dragons wait on five fiery floors beneath the deepest cave.</figcaption>
+            <figcaption>The caves below — stone halls, one turn at a time.</figcaption>
           </figure>
         </div>
       </section>
 
-      <section class="section wrap reveal" aria-labelledby="callings-title">
-        <p class="section-kicker">Choose your calling</p>
-        <h2 id="callings-title">Eight heroes. One cure.</h2>
-        <p class="support">Each calling sets out with its own strengths and gear, from the steady Adventurer to Rambo and his Lance of Death.</p>
-        <ul class="callings">
-          <li><img src="/art/heroes/adventurer.webp" width="320" height="380" alt="" loading="lazy" /><span>Adventurer</span></li>
-          <li><img src="/art/heroes/wizard.webp" width="320" height="380" alt="" loading="lazy" /><span>Wizard</span></li>
-          <li><img src="/art/heroes/rogue.webp" width="320" height="380" alt="" loading="lazy" /><span>Rogue</span></li>
-          <li><img src="/art/heroes/elf.webp" width="320" height="380" alt="" loading="lazy" /><span>Elf</span></li>
-          <li><img src="/art/heroes/dwarf.webp" width="320" height="380" alt="" loading="lazy" /><span>Dwarf</span></li>
-          <li><img src="/art/heroes/ogre.webp" width="320" height="380" alt="" loading="lazy" /><span>Ogre</span></li>
-          <li><img src="/art/heroes/klingon.webp" width="320" height="380" alt="" loading="lazy" /><span>Klingon</span></li>
-          <li><img src="/art/heroes/rambo.webp" width="320" height="380" alt="" loading="lazy" /><span>Rambo</span></li>
-        </ul>
-        <p class="callings-more"><a href="/about/#classes-title">Meet every calling in the field guide</a></p>
-      </section>
-
       <section class="section wrap reveal" aria-labelledby="play-title">
         <p class="section-kicker">Play or download</p>
-        <h2 id="play-title">Your first turn is waiting.</h2>
+        <h2 id="play-title">Start an expedition in seconds.</h2>
         <div class="play-band">
           <div>
             <p>
-              Choose from eight classes and begin in your browser. Nothing to install. Prefer to play offline? Take the same adventure with you on Windows.
+              The browser game needs no account. Choose a name, a class, and a difficulty, then walk the town before you commit to the caves. Prefer a separate window? The Windows portable build carries the same adventure offline.
             </p>
             <p class="download-note web-only">
               Latest release <strong><a href="/changelog/">v__APP_VERSION__</a></strong> ·
@@ -204,7 +206,7 @@
             </p>
           </div>
           <div class="cta-row">
-            <a class="button accent" href="/play/" id="begin-home">Play</a>
+            <a class="button accent" href="/play/" id="begin-home">Play free online</a>
             <a class="button ghost" href="/about/">Field guide</a>
             <a class="button ghost" href="/changelog/">What’s new</a>
           </div>
@@ -215,12 +217,38 @@
         <p class="section-kicker">A living lineage</p>
         <h2 id="lineage-title">Born from Larn and Ultra-Larn.</h2>
         <div class="lineage">
-          <p>A new view of a classic adventure. From <strong>Noah Morgan’s Larn</strong> and <strong>Phil Cordier’s Ultra-Larn</strong>, through <a href="https://github.com/primeau/Larn">Jason Primeau’s JavaScript engine</a>, to the caves you see today. <a href="/about/#history">Read the full history and creators</a>.</p>
+          <p>
+            <strong>Larn</strong> began in 1986 with <strong>Noah Morgan</strong> — a Unix roguelike about racing the clock to cure your daughter. Ports by Don Kneller, Kevin Routley, and others carried it across machines.
+          </p>
+          <p>
+            <strong>Ultra-Larn</strong>, better known as <strong>Ularn</strong>, was created by <strong>Phil Cordier</strong> (copyright 1987; first posted widely in 1989). It added true character classes, deeper dungeons and volcano levels, and new artifacts. Later maintainers including David Richerby, Josh Brandt, and Josh Bressers kept the tradition alive.
+          </p>
+          <p>
+            <strong>Ularn 3D</strong> presents that Ularn through an overhead world, built on
+            <a href="https://github.com/primeau/Larn">Jason Primeau’s JavaScript Larn / Ularn engine</a>.
+            <a href="/about/#history">Read the full history and creators</a>.
+          </p>
         </div>
       </section>
     </main>
 
-    <site-footer page="home"></site-footer>
+    <footer class="site-footer wrap">
+      <a class="footer-brand" href="/">ULARN 3D</a>
+      <p class="footer-copy">
+        Free dungeon crawler.
+        <a href="/engine/LICENSE">License</a>.
+      </p>
+      <p class="footer-version">
+        <a href="/changelog/" aria-label="Ularn 3D version v__APP_VERSION__, see what’s new">v__APP_VERSION__</a>
+      </p>
+      <nav aria-label="Footer">
+        <a href="/play/">Play</a>
+        <a href="/about/">About</a>
+        <a href="/changelog/">What’s New</a>
+        <a href="https://github.com/helloivanco/ularn3d" rel="noopener noreferrer">GitHub</a>
+        <a class="web-only" href="/downloads/Ularn.windows.exe">Windows</a>
+      </nav>
+    </footer>
     <noscript>
       <div class="no-script wrap">
         <h2>Play Ularn 3D online or on Windows</h2>
@@ -230,7 +258,7 @@
           <a href="/downloads/Ularn.windows.exe">download for Windows</a>,
           or read the <a href="/about/">field guide</a>.
         </p>
-        <img src="/screenshots/town-wide.jpg" width="1600" height="770" alt="Ularn 3D walled town with its shops, home, the cave entrance and the volcano shaft" />
+        <img src="/screenshots/town-wide.jpg" width="1600" height="770" alt="Ularn 3D town preview screenshot" />
       </div>
     </noscript>
     <script type="module" src="/src/home-preview.js"></script>
