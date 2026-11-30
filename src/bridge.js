@@ -211,6 +211,13 @@ hitmonster = function (x, y) {
   return result;
 };
 
+// Observe-only: announce which creature attacked so the 3D layer can animate it.
+const originalHitPlayer3D = hitplayer;
+hitplayer = function (x, y) {
+  if (monsterAt(x, y)) emitCombat3D({ kind: "monster", phase: "attack", level, from: { x, y }, to: { x: player.x, y: player.y } });
+  return originalHitPlayer3D(x, y);
+};
+
 // The engine calls the acceptance hook only after its level/intelligence checks.
 // Direction prompts do not animate a cast until an actual direction is selected.
 let acceptedSpell3D = null;

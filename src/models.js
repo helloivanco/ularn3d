@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { mat, surface, noise } from "./materials.js";
+import { heroModel } from "./hero.js";
+import { weaponModel } from "./armory.js";
 export { mat } from "./materials.js";
 const shared = new Map();
 const geometry = (key, create) => {
@@ -184,170 +186,16 @@ export function fillWieldedWeapon(grip, weapon = null) {
   grip.userData.weaponId = id;
   grip.userData.weaponType = type;
   if (!id || type === "unarmed") return grip;
-
-  const metal = { metalness: 0.92, roughness: 0.22 };
-  const haft = { metalness: 0.15, roughness: 0.75 };
-  // Swing models are intentionally larger than ground loot icons.
-  const S = 1.55;
-
-  if (type === "staff" || id === 89) {
-    cylinder(grip, 0x786249, 0, 0.12 * S, 0, 0.032 * S, 0.96 * S, 6);
-    orb(grip, 0x9ed6e3, 0, 0.66 * S, 0, 0.12 * S, {
-      emissive: 0x66bee7,
-      emissiveIntensity: 2,
-    });
-    return grip;
+  const model = weaponModel(type, id);
+  if (model) {
+    model.scale.setScalar(0.9);
+    grip.add(model);
   }
-  if (type === "dagger" || id === 31) {
-    box(grip, 0xc5dedb, 0, 0.28 * S, 0, 0.04 * S, 0.5 * S, 0.035 * S, metal);
-    box(grip, 0xddba70, 0, 0.02 * S, 0, 0.18 * S, 0.04 * S, 0.055 * S, metal);
-    box(grip, 0x463e32, 0, -0.1 * S, 0, 0.05 * S, 0.16 * S, 0.05 * S, haft);
-    return grip;
-  }
-  if (type === "spear" || id === 30) {
-    cylinder(grip, 0x6b5538, 0, 0.22 * S, 0, 0.03 * S, 1.05 * S, 6);
-    cone(grip, 0xc5dedb, 0, 0.78 * S, 0, 0.06 * S, 0.26 * S, 5);
-    return grip;
-  }
-  if (type === "lance" || id === 65) {
-    cylinder(grip, 0x5a4a32, 0, 0.2 * S, 0, 0.032 * S, 1.15 * S, 6);
-    cone(grip, 0xb8c8d0, 0, 0.85 * S, 0, 0.075 * S, 0.32 * S, 5);
-    box(grip, 0x8a3030, 0, 0.58 * S, 0, 0.09 * S, 0.045 * S, 0.09 * S, metal);
-    return grip;
-  }
-  if (type === "axe" || id === 57) {
-    cylinder(grip, 0x5c4a32, 0, 0.16 * S, 0, 0.032 * S, 0.78 * S, 6);
-    box(grip, 0xa8b4ae, 0.14 * S, 0.52 * S, 0, 0.32 * S, 0.26 * S, 0.055 * S, metal);
-    box(grip, 0x8a9690, 0.26 * S, 0.52 * S, 0, 0.1 * S, 0.32 * S, 0.045 * S, metal);
-    box(grip, 0x6a7670, -0.06 * S, 0.52 * S, 0, 0.12 * S, 0.14 * S, 0.045 * S, metal);
-    return grip;
-  }
-  if (type === "flail" || id === 59) {
-    cylinder(grip, 0x5c4a32, 0, 0.06 * S, 0, 0.032 * S, 0.52 * S, 6);
-    orb(grip, 0x9aa6a0, 0.2 * S, 0.48 * S, 0, 0.11 * S, metal);
-    orb(grip, 0x9aa6a0, 0.32 * S, 0.32 * S, 0.09 * S, 0.085 * S, metal);
-    return grip;
-  }
-  if (type === "hammer" || id === 27) {
-    cylinder(grip, 0x5c4a32, 0, 0.12 * S, 0, 0.04 * S, 0.62 * S, 6);
-    box(grip, 0xb0a070, 0, 0.48 * S, 0, 0.34 * S, 0.24 * S, 0.24 * S, metal);
-    box(grip, 0x8a7850, 0, 0.48 * S, 0, 0.14 * S, 0.32 * S, 0.14 * S, metal);
-    orb(grip, 0xc0b080, 0, 0.62 * S, 0, 0.06 * S, metal);
-    box(grip, 0xddba70, 0, -0.14 * S, 0, 0.09 * S, 0.09 * S, 0.09 * S, metal);
-    return grip;
-  }
-  if (id === 28) {
-    // Sunsword — bright blade with gold crossguard.
-    box(grip, 0xffe7a0, 0, 0.36 * S, 0, 0.055 * S, 0.82 * S, 0.045 * S, {
-      ...metal,
-      emissive: 0xffc050,
-      emissiveIntensity: 1.2,
-    });
-    box(grip, 0xddba70, 0, 0.02 * S, 0, 0.3 * S, 0.05 * S, 0.08 * S, metal);
-    box(grip, 0x463e32, 0, -0.1 * S, 0, 0.07 * S, 0.2 * S, 0.07 * S, haft);
-    return grip;
-  }
-  if (id === 26 || id === 90 || id === 91) {
-    const blade =
-      id === 91 ? 0xc45a5a : id === 90 ? 0xe8a060 : 0xa8c4e0;
-    box(grip, blade, 0, 0.36 * S, 0, 0.055 * S, 0.8 * S, 0.045 * S, metal);
-    box(grip, 0xddba70, 0, 0.02 * S, 0, 0.28 * S, 0.05 * S, 0.08 * S, metal);
-    box(grip, 0x463e32, 0, -0.1 * S, 0, 0.07 * S, 0.2 * S, 0.07 * S, haft);
-    orb(grip, 0xdab26a, 0, -0.22 * S, 0, 0.05 * S, metal);
-    return grip;
-  }
-  if (id === 29) {
-    // Two-handed sword — longer, thicker blade.
-    box(grip, 0xc0cbc3, 0, 0.4 * S, 0, 0.07 * S, 0.95 * S, 0.055 * S, metal);
-    box(grip, 0xddba70, 0, 0.02 * S, 0, 0.34 * S, 0.055 * S, 0.09 * S, metal);
-    box(grip, 0x463e32, 0, -0.14 * S, 0, 0.08 * S, 0.26 * S, 0.08 * S, haft);
-    return grip;
-  }
-  // Default sword / longsword / blunt blade silhouette.
-  box(grip, 0xc5dedb, 0, 0.34 * S, 0, 0.055 * S, 0.78 * S, 0.05 * S, metal);
-  box(grip, 0xddba70, 0, 0.02 * S, 0, 0.28 * S, 0.05 * S, 0.08 * S, metal);
-  box(grip, 0x463e32, 0, -0.1 * S, 0, 0.07 * S, 0.2 * S, 0.07 * S, haft);
-  orb(grip, 0xdab26a, 0, -0.22 * S, 0, 0.05 * S, metal);
   return grip;
 }
 
 export function hero(character = "Adventurer") {
-  const g = new THREE.Group(),
-    body = new THREE.Group();
-  g.add(body);
-  body.name = "body";
-  const colors = {
-    Adventurer: 0x427b78,
-    Wizard: 0x5b538b,
-    Rogue: 0x465d61,
-    Elf: 0x578564,
-    Dwarf: 0x826644,
-    Ogre: 0x727751,
-    Klingon: 0x934f41,
-    Rambo: 0x706844,
-  };
-  const cloth = colors[character] || colors.Adventurer;
-  for (const x of [-0.115, 0.115]) {
-    const leg = new THREE.Group();
-    leg.position.set(x, 0.3, 0);
-    body.add(leg);
-    leg.name = x < 0 ? "left-leg" : "right-leg";
-    box(leg, 0x3c4847, 0, -0.12, 0, 0.15, 0.29, 0.17);
-    box(leg, 0x544737, 0, -0.26, -0.055, 0.175, 0.12, 0.26);
-  }
-  const torso = cone(body, cloth, 0, 0.54, 0, 0.275, 0.43, 8);
-  torso.rotation.y = 0.4;
-  box(body, 0x83978e, 0, 0.66, -0.075, 0.3, 0.24, 0.14, {
-    metalness: 0.7,
-    roughness: 0.34,
-  });
-  box(body, 0x705733, 0, 0.41, 0, 0.43, 0.065, 0.26);
-  box(body, 0xd2b67b, 0, 0.415, -0.15, 0.075, 0.075, 0.035, { metalness: 0.7 });
-  const cape = cone(body, cloth, 0, 0.48, 0.14, 0.31, 0.65, 6);
-  cape.rotation.x = -0.25;
-  cape.scale.z = 0.25;
-  cape.name = "cape";
-  for (const x of [-0.28, 0.28]) {
-    orb(body, 0x849b93, x, 0.7, 0, 0.135, { metalness: 0.65, roughness: 0.4 });
-    box(body, cloth, x, 0.51, 0, 0.13, 0.3, 0.14);
-    orb(body, 0xbd9d78, x, 0.35, -0.02, 0.073);
-  }
-  orb(body, 0xc4aa89, 0, 0.92, -0.005, 0.145);
-  const helm = orb(body, 0x8ca5a0, 0, 1.0, 0.015, 0.167, {
-    metalness: 0.8,
-    roughness: 0.32,
-  });
-  helm.scale.y *= 0.78;
-  box(body, 0x253634, 0, 0.959, -0.14, 0.19, 0.038, 0.035);
-  box(body, 0xc4aa71, 0, 0.99, -0.162, 0.028, 0.15, 0.02, { metalness: 0.7 });
-  if (character === "Wizard") {
-    cone(body, cloth, 0, 1.21, 0, 0.24, 0.55, 8);
-    const brim = cylinder(body, cloth, 0, 1.0, 0, 0.25, 0.045);
-  }
-  const sword = new THREE.Group();
-  sword.name = "weapon";
-  sword.position.set(0.31, 0.38, -0.11);
-  body.add(sword);
-  // Default grip matches a longsword; world.sync replaces this with the wielded item.
-  fillWieldedWeapon(sword, { id: 58, type: "sword", name: "longsword" });
-  if (character === "Wizard") {
-    fillWieldedWeapon(sword, { id: 89, type: "staff", name: "staff of power" });
-  }
-  const lantern = new THREE.Group();
-  lantern.position.set(-0.33, 0.24, 0);
-  body.add(lantern);
-  box(lantern, 0xfac96e, 0, 0, 0, 0.12, 0.15, 0.12, {
-    emissive: 0xffbc53,
-    emissiveIntensity: 2.4,
-  });
-  for (const x of [-0.073, 0.073])
-    box(lantern, 0x555245, x, 0, 0, 0.022, 0.19, 0.16);
-  box(lantern, 0x7b714f, 0, 0.11, 0, 0.18, 0.04, 0.18);
-  box(lantern, 0x7b714f, 0, -0.11, 0, 0.18, 0.04, 0.18);
-  if (character === "Dwarf") body.scale.set(1.2, 0.83, 1.12);
-  if (character === "Ogre") body.scale.set(1.28, 1.2, 1.18);
-  ring(g, 0xe6d091, 0.38, 0.012);
-  return g;
+  return heroModel(character);
 }
 function windowDetail(g, x, y, z, w = 0.25, h = 0.33) {
   block(g, "wood", 0x544c39, x, y, z, w + 0.07, h + 0.07, 0.055);

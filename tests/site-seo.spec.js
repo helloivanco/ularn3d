@@ -79,7 +79,7 @@ test("field guide, history, changelog, and optional Windows download are reachab
   await page.goto("/play/");
   await expect(page.locator("#about-game")).toHaveAttribute("href", "/about/");
   await expect(page.getByRole("link", { name: /What’s new/i })).toHaveAttribute("href", "/changelog/");
-  await expect(page.getByRole("link", { name: /History & creators/i })).toHaveAttribute("href", "/about/#history");
+  await expect(page.getByRole("link", { name: /^History$/ })).toHaveAttribute("href", "/about/#history");
   await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/helloivanco/ularn3d");
   await expect(page.locator("#download-windows")).toHaveAttribute("href", "/downloads/Ularn.windows.exe");
   await expect(page.locator("#download-windows")).not.toHaveAttribute("download", /.*/);

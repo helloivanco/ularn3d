@@ -2,11 +2,15 @@
 
 ## Runtime
 
-The game is a static Vite application with an optional offline Electron desktop host. Three.js renders the world with a perspective camera, shadows, fog, procedural meshes, and pointer controls. There is no application backend.
+The game is a static Vite application with an optional offline Electron desktop host. Three.js renders the world with a perspective camera, shadows, procedural sculpted models, and pointer controls. There is no application backend.
 
 The public website keeps a marketing home at `/`, browser play at `/play/`, and a field guide at `/about/` that also holds Larn / Ultra-Larn history (`/about/#history`). Legacy `/credits` URLs redirect there. Static pages under `public/` are copied into the build; `vite.config.js` uses multipage mode (home + play entries) and directory-index middleware so development and preview match production URLs. `public/site-runtime.js` identifies the browser or `ularn:` desktop host and hides web-only download controls inside the desktop application.
 
 `public/engine/` contains the original JavaScript Larn/Ularn source and assets. `scripts/build-engine.mjs` concatenates its classic scripts in upstream load order, then appends `src/bridge.js`, producing `public/engine/game.js`. The Vite build copies this bundle and other public assets into `dist`.
+
+## Graphics
+
+Every creature, the hero and floor loot are sculpted procedurally in three.js; there are no downloaded model assets. `src/kit.js` paints smooth primitives with vertex colors and merges each model into one mesh per finish (skin, cloth, metal, gloss, crystal, membrane, glow, glass, ghost) that all models share, with shading baked darker toward the feet and a fresnel rim. `src/creatures.js` builds all 67 species from a dozen body plans and animates them (`animateCreature`); `src/hero.js` builds the eight class looks; `src/armory.js` builds weapons for the hand and the floor; `src/loot.js` builds floor items, keeping unidentified potions and scrolls generic; `src/impacts.js` pools hit sparks, death motes and spell bursts. Templates are built once per species or item and cloned. Cave floors and walls stay unlit (`MeshBasicMaterial`), so caves are evenly lit at every zoom; a constant image-based light shapes only actors and loot. The renderer uses MSAA on every tier at full resolution (Balanced up to 1.5×, Cinematic up to 2×), and a median-based governor trims the pixel ratio only while frames miss 60 fps. `lookdev/index.html` is a development-only review page (`/lookdev/?set=creatures|items|heroes`) that is not part of the production build.
 
 ## Authority and state
 

@@ -94,7 +94,8 @@ test("title renderer batches buildings within its draw-call and triangle budget"
   expect(metrics.triangles).toBeGreaterThan(4000);
   expect(metrics.triangles).toBeLessThan(25000);
   expect(metrics.lights).toBeLessThanOrEqual(6);
-  expect(metrics.environment).toBe(false);
+  // Image-based light shapes the sculpted hero, creatures and loot.
+  expect(metrics.environment).toBe(true);
   expect(metrics.bloom).toBe(false);
   expect(metrics.composer).toBe(false);
   expect(metrics.shadowMap).toBe(256);
@@ -109,9 +110,11 @@ test("town stays within a web GPU budget after the poly and light cuts", async (
   const metrics = await page.evaluate(() => ularnGraphics.metrics());
   console.log("Town graphics", metrics);
   expect(metrics.drawCalls).toBeLessThan(500);
-  expect(metrics.triangles).toBeLessThan(30000);
+  // The sculpted hero and props raise this from ~20k; 80k keeps real headroom.
+  expect(metrics.triangles).toBeLessThan(80000);
   expect(metrics.lights).toBeLessThanOrEqual(6);
-  expect(metrics.environment).toBe(false);
+  // Image-based light shapes the sculpted hero, creatures and loot.
+  expect(metrics.environment).toBe(true);
   expect(metrics.bloom).toBe(false);
   expect(metrics.composer).toBe(false);
 });

@@ -6,10 +6,15 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { mat, surface, surfaceLambert, surfaceBasic, noise } from "./materials.js";
+import { mat, surface, surfaceLambert, surfaceBasic, noise, setTextureAnisotropy, worldMapped } from "./materials.js";
 import { monsterSprite, faceMonster, monsterArtMetrics, releaseMonsterArtResources } from "./monster-art.js";
 import { itemSprite, faceItem, itemArtMetrics, releaseItemArtResources } from "./item-art.js";
 import { CombatEffects } from "./combat-effects.js";
+import { creatureModel, animateCreature } from "./creatures.js";
+import { lootModel, animateLoot } from "./loot.js";
+import { Impacts } from "./impacts.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import { wallHeight } from "./wall-cut.js";
 import {
   box,
@@ -173,9 +178,9 @@ export class World {
     );
     this.camera.position.set(13, 17, 19);
     this.renderer = new THREE.WebGLRenderer({
-      // MSAA is a context-creation flag. Balanced skips it: fill-rate on the
-      // web is the hitch, and Cinematic's higher pixel ratio plus bloom covers edges.
-      antialias: this.quality === "cinematic",
+      // MSAA on every tier: crisp model edges are part of the look. The
+      // resolution governor below protects frame time on weaker GPUs instead.
+      antialias: true,
       powerPreference: "high-performance",
       stencil: false,
       failIfMajorPerformanceCaveat: false,
@@ -189,6 +194,10 @@ export class World {
     this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
     this.environment = null;
+    this.resolutionScale = 1;
+    this.governor = { window: [], live: false, calm: 0 };
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    setTextureAnisotropy(Math.min(8, maxAniso));
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, {
       enableDamping: !this.reduced,
@@ -224,6 +233,7 @@ export class World {
     this.actors = new THREE.Group();
     this.scene.add(this.terrain, this.props, this.actors);
     this.effects = new CombatEffects(this.scene);
+    this.impacts = new Impacts(this.scene);
     // Thin aim-assist spokes shown while a spell waits for a direction.
     const aimPositions = new Float32Array(8 * 2 * 3);
     const dirs = [
@@ -257,8 +267,9 @@ export class World {
     this.floor.count = 0;
     this.floor.receiveShadow = true;
     this.scene.add(this.floor);
+    // Grass tiles meet edge to edge so the lawn reads as one field.
     this.grassFloor = new THREE.InstancedMesh(
-      floorGeo,
+      new THREE.BoxGeometry(1.002, 0.18, 1.002),
       surface("grass", 0xffffff),
       FLOOR_LIMIT,
     );
@@ -377,6 +388,7 @@ export class World {
     this.cameraLive = false;
     this.lampPool = [];
     this.billboards = [];
+    this.lootProps = [];
     this.draining = [];
     this.torchBudget = 0;
     const canvas = this.renderer.domElement;
@@ -443,8 +455,23 @@ export class World {
     listen(window, "ularn:combat", (event) => {
       const detail = event.detail;
       if (!this.state || detail?.level !== this.level || document.hidden) return;
-      if (detail.kind === "weapon") { this.attackAge = 0; this.attackStartedAt = performance.now(); }
+      if (detail.kind === "weapon") {
+        this.attackAge = 0;
+        this.attackStartedAt = performance.now();
+        const victim = detail.hit ? this.actorAt(detail.to) : null;
+        if (victim) victim.userData.hurtAt = performance.now();
+        if (detail.hit && !this.reduced) this.impacts.hit(detail.to);
+      }
+      if (detail.kind === "monster") {
+        const attacker = this.actorAt(detail.from);
+        if (attacker) {
+          attacker.userData.lungeAt = performance.now();
+          attacker.userData.yawTarget = Math.atan2(detail.to.x - detail.from.x, detail.to.y - detail.from.y);
+        }
+      }
       if (this.effects.event(detail, this.reduced) && detail.phase === "cast") { this.castAge = 0; this.castStartedAt = performance.now(); }
+      if (detail.kind === "spell" && detail.phase === "impact" && detail.to && !this.reduced)
+        this.impacts.spell(detail.to, this.effects.slots.find((slot) => slot.active)?.material.color.getHex() ?? 0x9fd8ff);
       if ((detail.kind === "weapon" || detail.phase === "cast") && detail.to && detail.from &&
         (detail.to.x !== detail.from.x || detail.to.y !== detail.from.y))
         this.player.rotation.y = Math.atan2(detail.to.x - detail.from.x, detail.to.y - detail.from.y) + Math.PI;
@@ -475,7 +502,9 @@ export class World {
         lights: this.scene.children.filter((o) => o.isLight && o.visible && o.intensity > 0).length,
         environment: !!this.scene.environment,
         shadowMap: this.sun.shadow.mapSize.x,
-        antialias: this.quality === "cinematic",
+        antialias: true,
+        pixelRatio: this.renderer.getPixelRatio(),
+        resolutionScale: this.resolutionScale,
         bloom: !!(this.bloom && this.bloom.enabled && this.composer),
         composer: !!this.composer,
         ambient: this.ambient.intensity,
@@ -520,10 +549,22 @@ export class World {
       beginExpeditionCamera: () => this.beginExpeditionCamera(),
       creatures: () => [...this.monsters.values()].map(({ mesh, species }) => ({
         uid: mesh.userData.uid, species, tile: { ...mesh.userData.tile },
-        facing: { ...mesh.userData.facing }, art: mesh.userData.artPath,
+        facing: { ...mesh.userData.facing }, art: mesh.userData.artPath ?? null,
         mirrored: mesh.userData.artwork?.scale.x < 0,
+        model: mesh.userData.creature ? "sculpted" : mesh.userData.artPath ? "sprite" : "model",
+        yaw: mesh.userData.yawTarget ?? null,
       })),
       props: () => [...this.objects.values()].flatMap(({ mesh }) => {
+        const loot = mesh.userData.loot;
+        if (loot) {
+          let triangles = 0;
+          loot.traverse((o) => { if (o.isMesh && o.name !== "contact-shadow") triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; });
+          return [{
+            tile: { ...mesh.userData.tile }, id: mesh.userData.itemId ?? loot.userData.itemId,
+            arg: mesh.userData.itemArg ?? 0, model: "loot", look: loot.userData.look,
+            triangles, floats: !!(loot.userData.loot.hover || loot.userData.loot.spin), art: null,
+          }];
+        }
         const art = mesh.userData.itemArt;
         if (!art) return [];
         const map = art.userData.artwork?.material?.map;
@@ -580,12 +621,54 @@ export class World {
     this.activeUntil = performance.now() + 1100;
     this.scheduleFrame();
   }
+  /*
+   * Adaptive resolution, aiming at 60 fps on any display. It judges the median
+   * of back-to-back live frames, so a one-off shader compile never counts.
+   * Sustained missed frames trim the pixel ratio a step; a few calm windows
+   * later it steps back up, but not past a level that just failed.
+   */
+  governResolution(ms) {
+    const g = this.governor;
+    const now = performance.now();
+    const live = !this.paused && (this.cameraLive || this.hasMotion || now <= this.activeUntil);
+    if (!live || !g.live) {
+      g.live = live;
+      g.window = [];
+      return;
+    }
+    (g.window ||= []).push(ms);
+    if (g.window.length < 45) return;
+    const median = g.window.sort((a, b) => a - b)[22];
+    g.window = [];
+    let scale = this.resolutionScale;
+    if (median > 21.5 && scale > 0.55) {
+      g.ceiling = scale;
+      g.ceilingUntil = now + 20000;
+      g.calm = 0;
+      scale = Math.max(0.55, scale * 0.85);
+    } else if (median < 18.5 && scale < 1) {
+      g.calm = (g.calm || 0) + 1;
+      const ceiling = now < (g.ceilingUntil || 0) ? g.ceiling * 0.999 : 1;
+      if (g.calm >= 3 && scale / 0.85 <= ceiling + 1e-6) {
+        scale = Math.min(1, scale / 0.85);
+        g.calm = 0;
+      }
+    }
+    if (scale === this.resolutionScale) return;
+    this.resolutionScale = scale;
+    this.renderer.setPixelRatio(this.targetPixelRatio * scale);
+    this.composer?.setPixelRatio(this.renderer.getPixelRatio());
+  }
+  /* Creatures and the hero breathe between turns unless motion is reduced. */
+  ambientLife() {
+    return !this.reduced && !this.paused && !!this.state && (this.monsters.size > 0 || this.lootProps.length > 0);
+  }
   frameLimit() {
     if (this.paused) return 4;
     const idle = performance.now() > this.activeUntil;
-    if (idle && this.state && this.quality === "balanced" && !this.hasMotion && !this.cameraLive)
-      return 0;
     if (this.state && (this.cameraLive || this.hasMotion || !idle)) return 60;
+    if (this.ambientLife()) return 30;
+    if (idle && this.state && this.quality === "balanced") return 0;
     return 12;
   }
   stopFrames() {
@@ -597,7 +680,7 @@ export class World {
     if (this.disposed || document.hidden || this.lost || this.frameTimer != null || this.frameRequest != null) return;
     const idle = performance.now() > this.activeUntil;
     const effectsActive = this.effects.slots.some((slot) => slot.active);
-    if (idle && !this.hasMotion && !this.cameraLive && !effectsActive &&
+    if (idle && !this.hasMotion && !this.cameraLive && !effectsActive && !this.ambientLife() &&
       (this.quality === "balanced" || this.reduced || this.paused) && this.state) return;
     const live = !this.paused && !!this.state && (this.cameraLive || this.hasMotion || effectsActive || !idle);
     const fps = this.frameLimit() || 12;
@@ -657,6 +740,10 @@ export class World {
     this.heroRightLeg = this.player.getObjectByName("right-leg");
     this.heroWeapon = this.player.getObjectByName("weapon");
     this.heroCape = this.player.getObjectByName("cape");
+    this.heroLeftArm = this.player.getObjectByName("left-arm");
+    this.heroRightArm = this.player.getObjectByName("right-arm");
+    this.heroHead = this.player.getObjectByName("head");
+    if (this.heroBody) this.heroBody.userData.restY ??= this.heroBody.position.y;
     this.heroWeaponKey = null;
   }
   syncHeroWeapon(state) {
@@ -691,7 +778,8 @@ export class World {
     if (this.composer) return;
     const width = this.container.clientWidth || innerWidth;
     const height = this.container.clientHeight || innerHeight;
-    this.composer = new EffectComposer(this.renderer);
+    const target = new THREE.WebGLRenderTarget(width, height, { samples: 4, type: THREE.HalfFloatType });
+    this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     // Half-res + weaker bloom: full-size UnrealBloomPass lags typical GPUs.
     this.bloom = new UnrealBloomPass(
@@ -702,6 +790,10 @@ export class World {
     );
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.vignette = new ShaderPass(VignetteShader);
+    this.vignette.uniforms.offset.value = 1.15;
+    this.vignette.uniforms.darkness.value = 0.55;
+    this.composer.addPass(this.vignette);
   }
   applyLevelLighting() {
     const cinematic = this.quality === "cinematic";
@@ -726,6 +818,12 @@ export class World {
     if (this.state)
       this.fill.color.set(volcano ? 0xb54c35 : town ? 0x78b9cf : 0x8eb8c9);
     this.disablePointLights();
+    this.applyEnvironmentLevel();
+  }
+  applyEnvironmentLevel() {
+    if (!this.scene.environment) return;
+    const town = !this.state || this.state.level === 0;
+    this.scene.environmentIntensity = town ? (this.quality === "cinematic" ? 0.32 : 0.26) : 0.85;
   }
   disablePointLights() {
     this.playerLight.visible = false;
@@ -737,8 +835,10 @@ export class World {
   }
   applyGpuQuality() {
     const cinematic = this.quality === "cinematic";
-    // Balanced caps below native DPR: 1440×1000 fill already dominates web frame time.
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, cinematic ? 1.5 : 0.75));
+    // Full resolution up to the screen's density (Cinematic 2×, Balanced 1.5×);
+    // the governor trims it only while frames run long.
+    this.targetPixelRatio = Math.min(devicePixelRatio || 1, cinematic ? 2 : 1.5);
+    this.renderer.setPixelRatio(this.targetPixelRatio * this.resolutionScale);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = cinematic ? THREE.PCFShadowMap : THREE.BasicShadowMap;
     this.sun.shadow.mapSize.set(cinematic ? 2048 : 256, cinematic ? 2048 : 256);
@@ -750,15 +850,12 @@ export class World {
     } else this.disposeComposer();
     this.torchBudget = 0;
     this.disablePointLights();
-    const town = !this.state || this.state.level === 0;
-    if (cinematic && town) {
-      if (!this.environment) this.buildEnvironment();
-      this.scene.environment = this.environment.texture;
-      this.scene.environmentIntensity = 0.24;
-    } else {
-      this.scene.environment = null;
-      this.scene.environmentIntensity = 0;
-    }
+    // Image-based light gives sculpted creatures, the hero and loot their form
+    // and sheen. It is the same everywhere and at every zoom, so caves stay
+    // evenly lit; cave floors and walls are unlit and ignore it.
+    if (!this.environment) this.buildEnvironment();
+    this.scene.environment = this.environment.texture;
+    this.applyEnvironmentLevel();
     // Walls and floors filled the shadow pass on every walk frame. Balanced keeps
     // the hero silhouette only; cinematic restores full contact shadows.
     this.walls.castShadow = cinematic;
@@ -775,9 +872,10 @@ export class World {
   floorSurface(kind, color) {
     const dungeon = this.state && this.state.level !== 0;
     if (dungeon) return surfaceBasic(kind, color);
-    return this.quality === "cinematic"
+    const material = this.quality === "cinematic"
       ? surface(kind, color)
       : surfaceLambert(kind, color);
+    return kind === "grass" ? worldMapped(material, 0.42) : material;
   }
   applyFloorMaterials() {
     if (!this.state) {
@@ -974,6 +1072,7 @@ export class World {
       destroy(this.actors);
       this.monsters.clear();
       this.effects.clear();
+      this.impacts.clear();
       this.lamps = [];
       this.wallHeightAt.length = 0;
       this.wallView = null;
@@ -1168,8 +1267,10 @@ export class World {
       const g = new THREE.Group();
       g.position.set(t.x, 0, t.y);
       g.userData.tile = { x: t.x, y: t.y };
-      const art = itemSprite(t, () => this.invalidate());
+      const loot = lootModel(t);
+      const art = loot ? null : itemSprite(t, () => this.invalidate());
       const model =
+        loot ||
         art ||
         itemModel({
           ...t,
@@ -1180,6 +1281,11 @@ export class World {
         model.rotation.y = t.doorFacing;
       }
       g.add(model);
+      if (loot) {
+        g.userData.loot = loot;
+        g.userData.itemId = t.id;
+        g.userData.itemArg = t.arg ?? 0;
+      }
       if (art) {
         g.userData.itemArt = art;
         g.userData.itemId = t.id;
@@ -1227,9 +1333,15 @@ export class World {
       }
       if (!actor) {
         const mesh =
+          creatureModel(monster.id) ||
           monsterSprite(monster, () => this.invalidate()) ||
           monsterModel(monster);
         mesh.position.set(tile.x, 0, tile.y);
+        if (mesh.userData.creature) {
+          const f = monster.facing || { x: 0, y: 1 };
+          mesh.userData.facing = { x: f.x || 0, y: f.y || 1 };
+          mesh.rotation.y = mesh.userData.yawTarget = Math.atan2(f.x || 0, f.y || 1);
+        }
         actor = {
           mesh,
           species: monster.id,
@@ -1241,10 +1353,18 @@ export class World {
       actor.target.set(tile.x, 0, tile.y);
       actor.mesh.userData.uid = uid;
       actor.mesh.userData.tile = { x: tile.x, y: tile.y };
-      faceMonster(actor.mesh, monster.facing, this.camera);
+      if (actor.mesh.userData.creature) {
+        const f = monster.facing;
+        if (f && (f.x || f.y)) {
+          actor.mesh.userData.facing = { x: f.x, y: f.y };
+          actor.mesh.userData.yawTarget = Math.atan2(f.x, f.y);
+        }
+      } else faceMonster(actor.mesh, monster.facing, this.camera);
     }
     for (const [uid, actor] of this.monsters)
       if (!creatures.has(uid)) {
+        const struck = actor.mesh.userData.hurtAt && performance.now() - actor.mesh.userData.hurtAt < 900;
+        if (struck && !this.reduced && !isNew) this.impacts.death(actor.mesh.userData.tile || { x: actor.mesh.position.x, y: actor.mesh.position.z });
         actor.mesh.removeFromParent();
         destroy(actor.mesh);
         this.monsters.delete(uid);
@@ -1268,8 +1388,11 @@ export class World {
       }
     this.billboards.length = 0;
     this.draining.length = 0;
+    this.lootProps.length = 0;
     for (const { mesh } of this.objects.values()) {
       if (mesh.userData.itemArt) this.billboards.push(mesh.userData.itemArt);
+      const loot = mesh.userData.loot;
+      if (loot && (loot.userData.loot.hover || loot.userData.loot.spin)) this.lootProps.push(loot);
       let fountain = mesh.userData.fountainMesh;
       if (!fountain) {
         fountain = mesh.children.find(
@@ -1426,6 +1549,11 @@ export class World {
       (e.clientX / innerWidth) * 2 - 1,
       (-e.clientY / innerHeight) * 2 + 1,
     );
+    // Pick against the current transforms, not the last rendered frame: a
+    // click right after a camera reset or a step must hit what is now there.
+    this.camera.updateMatrixWorld();
+    this.props.updateMatrixWorld();
+    this.actors.updateMatrixWorld();
     this.ray.setFromCamera(this.mouse, this.camera);
     this.pickHits.length = 0;
     this.ray.intersectObjects(this.actors.children, true, this.pickHits);
@@ -1493,8 +1621,10 @@ export class World {
     }
     this.frameMs =
       (this.frameMs || elapsed * 1000) * 0.94 + elapsed * 1000 * 0.06;
+    this.governResolution(elapsed * 1000);
     this.tick += dt;
     this.effects.update(dt);
+    if (this.impacts.update(dt)) this.hasMotion = true;
     if (!this.reduced && this.water.visible) this.waterTime.value = this.tick;
     this.animating = true;
     if (this.playerTarget) {
@@ -1505,7 +1635,9 @@ export class World {
         this.camera.position.copy(this.playerTarget).add(this.scratchOffset);
         this.player.position.copy(this.playerTarget);
       } else {
-        const alpha = this.reduced ? 1 : 1 - Math.exp(-dt * 11);
+        // Snappy follow: a step lands in ~150 ms instead of ~270 ms, which
+        // players read as input lag when holding a direction.
+        const alpha = this.reduced ? 1 : 1 - Math.exp(-dt * 18);
         this.scratchOffset
           .copy(this.playerTarget)
           .sub(this.controls.target)
@@ -1522,21 +1654,25 @@ export class World {
         this.walkAge = this.walkStartedAt === undefined ? 1 : (now - this.walkStartedAt) / 1000;
         this.attackAge = this.attackStartedAt === undefined ? 1 : (now - this.attackStartedAt) / 1000;
         this.castAge = this.castStartedAt === undefined ? 1 : (now - this.castStartedAt) / 1000;
-        const walk = Math.max(0, 1 - this.walkAge / 0.28);
-        body.position.y = Math.abs(Math.sin(this.walkAge * 26)) * 0.045 * walk;
-        if (this.heroLeftLeg)
-          this.heroLeftLeg.rotation.x = Math.sin(this.walkAge * 26) * 0.45 * walk;
-        if (this.heroRightLeg)
-          this.heroRightLeg.rotation.x = Math.sin(this.walkAge * 26) * -0.45 * walk;
+        const walk = Math.max(0, 1 - this.walkAge / 0.3);
+        const stride = Math.sin(this.walkAge * 24) * walk;
+        const breathe = Math.sin(this.tick * 2.1);
+        body.position.y = body.userData.restY + Math.abs(stride) * 0.04 + breathe * 0.004;
+        if (this.heroLeftLeg) this.heroLeftLeg.rotation.x = stride * 0.55;
+        if (this.heroRightLeg) this.heroRightLeg.rotation.x = -stride * 0.55;
+        const cast = this.castAge < 0.65 ? Math.sin((this.castAge / 0.65) * Math.PI) : 0;
+        const strike = this.attackAge < 0.32 ? this.attackAge / 0.32 : 1;
+        // Overhead strike: wind up, then chop through.
+        const swing = strike < 1 ? Math.sin(strike * Math.PI) : 0;
+        const chop = strike < 1 ? Math.sin(strike * Math.PI * 0.5 + 0.3) : 0;
+        if (this.heroLeftArm)
+          this.heroLeftArm.rotation.x = -stride * 0.5 + Math.sin(this.tick * 1.7) * 0.03 - cast * 2.0;
+        if (this.heroRightArm)
+          this.heroRightArm.rotation.x = stride * 0.5 - Math.sin(this.tick * 1.7 + 1) * 0.03 - cast * 1.6 - swing * 1.9;
         const weapon = this.heroWeapon;
-        if (weapon)
-          weapon.rotation.x =
-            this.castAge < 0.65
-              ? -Math.sin(this.castAge / 0.65 * Math.PI) * 1.9
-              : this.attackAge < 0.3
-              ? -Math.sin((this.attackAge / 0.3) * Math.PI) * 1.4
-              : 0;
-        if (this.heroCape) this.heroCape.rotation.x = -0.25 + Math.sin(this.tick * 2) * 0.035;
+        if (weapon) weapon.rotation.x = 0.35 + chop * 0.9 * swing;
+        if (this.heroHead) this.heroHead.rotation.y = Math.sin(this.tick * 0.5) * 0.12;
+        if (this.heroCape) this.heroCape.rotation.x = 0.1 + Math.sin(this.tick * 2) * 0.04 + walk * 0.35;
       }
     }
     if (!this.reduced) {
@@ -1581,10 +1717,12 @@ export class World {
       this.lastCamQuatValid = true;
     }
     for (const { mesh, target } of this.monsters.values()) {
-      if (mesh.position.distanceToSquared(target) < 0.0004) mesh.position.copy(target);
-      else mesh.position.lerp(target, this.reduced ? 1 : 1 - Math.exp(-dt * 13));
+      const walking = mesh.position.distanceToSquared(target) > 0.0004;
+      if (!walking) mesh.position.copy(target);
+      else mesh.position.lerp(target, this.reduced ? 1 : 1 - Math.exp(-dt * 17));
       if (mesh.position.distanceToSquared(target) > 0.0001) this.hasMotion = true;
-      if (camTurned) faceMonster(mesh, null, this.camera);
+      if (mesh.userData.creature) this.animateActor(mesh, walking, dt, now);
+      else if (camTurned) faceMonster(mesh, null, this.camera);
     }
     if (camTurned) {
       for (const art of this.billboards) faceItem(art, this.camera);
@@ -1598,12 +1736,45 @@ export class World {
         if (water.visible) this.hasMotion = true;
       }
     }
+    for (const loot of this.lootProps) animateLoot(loot, this.tick, this.reduced);
     if (this.wallCells.length) this.updateWalls();
     if (this.quality === "cinematic" && this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
     this.renderedFrames++;
     this.animating = false;
     this.scheduleFrame();
+  }
+  /* Turn toward the creature's heading, then breathe, walk, lunge or flinch. */
+  animateActor(mesh, walking, dt, now) {
+    const yaw = mesh.userData.yawTarget;
+    if (yaw !== undefined) {
+      let d = yaw - mesh.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      mesh.rotation.y += this.reduced ? d : d * (1 - Math.exp(-dt * 12));
+      if (Math.abs(d) > 0.01) this.hasMotion = true;
+    }
+    animateCreature(mesh, this.tick, walking, this.reduced);
+    const body = mesh.children[0];
+    if (!body) return;
+    const lunge = mesh.userData.lungeAt ? (now - mesh.userData.lungeAt) / 320 : 1;
+    const hurt = mesh.userData.hurtAt ? (now - mesh.userData.hurtAt) / 260 : 1;
+    let z = 0, squash = 0;
+    if (!this.reduced && lunge < 1) { z += Math.sin(lunge * Math.PI) * 0.24; this.hasMotion = true; }
+    if (!this.reduced && hurt < 1) {
+      z -= Math.sin(hurt * Math.PI) * 0.09;
+      squash = Math.sin(hurt * Math.PI) * 0.12;
+      this.hasMotion = true;
+    }
+    body.position.z = z;
+    body.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
+  }
+  actorAt(tile) {
+    if (!tile) return null;
+    for (const { mesh } of this.monsters.values()) {
+      const at = mesh.userData.tile;
+      if (at && at.x === tile.x && at.y === tile.y) return mesh;
+    }
+    return null;
   }
   dispose() {
     if (this.disposed) return;
@@ -1612,6 +1783,7 @@ export class World {
     this.events.abort();
     this.controls.dispose();
     this.effects.dispose();
+    this.impacts.dispose();
     if (this.aimGrid) {
       this.aimGrid.geometry.dispose();
       this.aimGrid.material.dispose();
@@ -1620,6 +1792,10 @@ export class World {
     }
     this.releaseLostResources(true);
     destroy(this.scene);
+    this.monsters.clear();
+    this.objects.clear();
+    this.lootProps.length = 0;
+    this.billboards.length = 0;
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
