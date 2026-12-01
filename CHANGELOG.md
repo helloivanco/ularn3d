@@ -4,6 +4,12 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.13.1 — No flash on the killing blow
+
+- Dying no longer flashes a dark screen in some browsers. On the killing blow the 3D view was given a colour filter while the death panel opened over it with a blur; in some browsers those two effects made the view blank for a moment. The hurt flash is now a warm vignette drawn over the view, and the panel darkens the game behind it without blurring it
+- After death the action tray sits inside the panel instead of covering "You have been slain"
+- While the game's stylesheet loads, the page paints in the game's dark colours
+
 ## 1.13.0 — A town in its country
 
 - No more flickering on the buildings: roof trims, gable ends, window bars, wall caps, the cave mouth's pillars and steps, and the seams where grass meets the paths each sat exactly on another surface and fought it as the camera moved; every one now stands clear
