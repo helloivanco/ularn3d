@@ -928,6 +928,61 @@ kbd {
   place-items: center;
   color: var(--gold);
   font: 22px Georgia;
+  transition: opacity 0.22s ease;
+}
+/* The loading screen fades in on the way out and away once the game is ready. */
+#loading.faded {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading {
+    transition: none;
+  }
+}
+/* How an expedition ended, in place of the classic text-mode death screen. */
+#death-summary {
+  padding: 18px 6px 8px;
+}
+#death-heading {
+  margin: 0 0 8px;
+  font: 400 34px/1.15 Georgia, serif;
+  color: var(--gold);
+}
+#death-cause {
+  margin: 0 0 22px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #d5dfd6;
+}
+#death-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px 18px;
+  margin: 0 0 22px;
+}
+#death-stats div {
+  border-top: 1px solid #829a8d33;
+  padding-top: 8px;
+}
+#death-stats dt {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #8ca7a1;
+}
+#death-stats dd {
+  margin: 4px 0 0;
+  font-size: 17px;
+  color: #ecd7a7;
+}
+#death-log {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #b9c8bd;
+  line-height: 1.7;
+  font-size: 14px;
 }
 /* A blow lands: a brief warm vignette over the view. It is an overlay, never
    a filter on the 3D canvas: filtering WebGL makes some browsers recomposite

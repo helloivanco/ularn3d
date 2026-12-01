@@ -633,6 +633,19 @@ window.ularn = {
       volcanoFloors: MAXVLEVEL,
       maze: mazeMode,
       over: GAMEOVER,
+      // After death: the engine's own record of the ending, and whether it
+      // waits on the death screen (Enter shows the scoreboard) or the scores.
+      // (The same values the engine's LocalScore records for the scoreboard.)
+      ending: GAMEOVER
+        ? {
+            what: getWhyDead(lastmonst) || "",
+            where: String(LEVELNAMES[level] ?? ""),
+            score: player.GOLD + player.BANKACCOUNT,
+            mobuls: Math.floor(gtime / 100),
+            winner: lastmonst == DIED_WINNER,
+            stage: blocking_callback === endgame ? "fallen" : "scores",
+          }
+        : null,
       busy: napping,
       prompt: !!blocking_callback,
       aimAssist: (() => {

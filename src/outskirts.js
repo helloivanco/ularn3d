@@ -58,6 +58,8 @@ export class Outskirts {
     this.cx = (this.left + this.right) / 2;
     this.gateX = Math.round(this.cx) - 0.5;
     this.lake = { x: this.left - 13, z: this.top - 5, r: 8.5 };
+    // A smaller second basin joins the first, so the lake isn't one oval.
+    this.cove = { x: this.left - 8, z: this.top - 10.5, r: 5 };
     this.volcano = { x: this.cx + 17, z: this.top - 46 };
     // The road leaves the north gate and bends east toward the volcano.
     this.road = [];
@@ -67,6 +69,20 @@ export class Outskirts {
     }
     this.group = new THREE.Group();
     this.group.name = "outskirts";
+  }
+  /*
+   * How far a point lies from the lake's middle, measured so that `lake.r`
+   * is the shoreline: two joined basins with a wandering, noisy edge.
+   */
+  lakeDistance(x, z) {
+    const dx = x - this.lake.x, dz = (z - this.lake.z) * 1.25;
+    const a = Math.atan2(dz, dx);
+    const wobble =
+      Math.sin(a * 3 + 0.7) * 1.3 + Math.sin(a * 5 + 2.1) * 0.6 + (fbm(x * 0.16 + 9, z * 0.16 - 4) - 0.5) * 4.5;
+    const main = Math.hypot(dx, dz) - wobble;
+    const cove = Math.hypot(x - this.cove.x, (z - this.cove.z) * 1.1) + (this.lake.r - this.cove.r) -
+      (fbm(x * 0.2 - 3, z * 0.2 + 7) - 0.5) * 3;
+    return Math.min(main, cove);
   }
   /* Distance outside the town wall (0 within it). */
   outside(x, z) {
@@ -100,8 +116,9 @@ export class Outskirts {
     const road = this.roadDistance(x, z);
     h = h + (Math.min(h, 0.6) - h) * smooth(3.5, 1.2, road) * 0.85;
     // A hollow for the lake.
-    const lake = Math.hypot(x - this.lake.x, (z - this.lake.z) * 1.25);
-    h -= smooth(this.lake.r + 4, this.lake.r - 2, lake) * (1.25 + Math.max(0, h));
+    const lake = this.lakeDistance(x, z);
+    h -= smooth(this.lake.r + 3.5, this.lake.r - 1.5, lake) * (1.1 + Math.max(0, h));
+    h -= smooth(this.lake.r - 1.5, this.lake.r - 7, lake) * 0.9; // deeper toward the middle
     return h;
   }
   terrainColor(x, z, h, slope, color) {
@@ -117,7 +134,10 @@ export class Outskirts {
     color.lerp(new THREE.Color(0.32, 0.27, 0.25), smooth(22, 8, v));
     const road = this.roadDistance(x, z);
     color.lerp(new THREE.Color(0.6, 0.49, 0.34), smooth(1.9, 0.8, road) * smooth(0.2, 0.9, d));
-    if (h < -0.15) color.lerp(new THREE.Color(0.7, 0.66, 0.5), smooth(-0.15, -0.6, h)); // shore
+    // The lake: sand at the waterline, weed-green shallows, a dark bed.
+    if (h < -0.15) color.lerp(new THREE.Color(0.74, 0.69, 0.52), smooth(-0.15, -0.4, h));
+    if (h < -0.45) color.lerp(new THREE.Color(0.42, 0.5, 0.36), smooth(-0.45, -0.8, h));
+    if (h < -0.8) color.lerp(new THREE.Color(0.2, 0.26, 0.24), smooth(-0.8, -1.8, h));
     return color;
   }
   build() {
@@ -131,7 +151,7 @@ export class Outskirts {
   /* Reed beds along the lake shore. */
   buildReeds() {
     const reeds = this.scatter(this.budget.reeds, 53, (x, z, roll) => {
-      const lake = Math.hypot(x - this.lake.x, (z - this.lake.z) * 1.25);
+      const lake = this.lakeDistance(x, z);
       if (lake < this.lake.r - 2.2 || lake > this.lake.r + 1.2 || roll > 0.85) return null;
       const h = this.height(x, z);
       if (h < -0.75 || h > 0.1) return null;
@@ -158,6 +178,23 @@ export class Outskirts {
     });
     mesh.computeBoundingSphere();
     this.group.add(mesh);
+    // Lily pads float in the shallows.
+    const pads = this.scatter(Math.round(this.budget.reeds / 6), 71, (x, z, roll) => {
+      const h = this.height(x, z);
+      return h < -0.7 && h > -1.5 && roll < 0.5 ? {} : null;
+    });
+    if (pads.length) {
+      const pad = new THREE.CylinderGeometry(0.22, 0.22, 0.012, 9, 1, false, 0.5, Math.PI * 1.8);
+      const lilies = new THREE.InstancedMesh(pad, new THREE.MeshLambertMaterial({ color: 0xffffff }), pads.length);
+      pads.forEach((p, i) => {
+        const k = 0.7 + p.r * 0.8;
+        m.compose(new THREE.Vector3(p.x, -0.405, p.z), q.setFromAxisAngle(up, p.r * 6.28), new THREE.Vector3(k, 1, k));
+        lilies.setMatrixAt(i, m);
+        lilies.setColorAt(i, c.setHSL(0.26 + p.r * 0.05, 0.45, 0.24 + p.r * 0.06));
+      });
+      lilies.computeBoundingSphere();
+      this.group.add(lilies);
+    }
   }
   buildTerrain() {
     const reach = this.budget.reach;
@@ -285,7 +322,7 @@ export class Outskirts {
     const rocks = this.scatter(this.budget.rocks, 41, (x, z, roll) => {
       const d = this.outside(x, z);
       if (d < 1.8 || this.roadDistance(x, z) < 1.6) return null;
-      const lake = Math.hypot(x - this.lake.x, (z - this.lake.z) * 1.25);
+      const lake = this.lakeDistance(x, z);
       const shore = lake > this.lake.r - 1.5 && lake < this.lake.r + 3;
       if (!shore && roll > 0.18 + smooth(30, 55, d) * 0.4) return null;
       return { h: this.height(x, z), d };
