@@ -846,11 +846,13 @@ $("minimap").addEventListener("click", (event) => {
   if (t) travel(t);
 });
 /*
- * Sound on means effects and the soundtrack. The choice is remembered; a
- * returning player's music starts on their first click or key, since browsers
- * only allow audio after a gesture.
+ * Sound (effects) and Music (the soundtrack) switch independently and are
+ * remembered. Browsers only allow audio after a gesture, so a returning
+ * player's music starts on their first click or key. The shared audio clock
+ * pauses only when both are off.
  */
 const SOUND_KEY = "ularn3d.sound";
+const MUSIC_KEY = "ularn3d.music";
 const MUSIC_VOLUME_KEY = "ularn3d.musicVolume";
 const readStored = (key) => {
   try {
@@ -859,50 +861,69 @@ const readStored = (key) => {
     return null;
   }
 };
+const remember = (key, on) => {
+  try {
+    localStorage.setItem(key, on ? "on" : "off");
+  } catch {}
+};
 const storedVolume = Number(readStored(MUSIC_VOLUME_KEY));
 music = new Soundtrack(() => audio.prepare(), {
   volume: Number.isFinite(storedVolume) && readStored(MUSIC_VOLUME_KEY) !== null ? storedVolume / 100 : 0.7,
 });
 window.ularnMusic = Object.freeze({ status: () => music.status() });
-let suspendTimer = null;
+let musicOn = false,
+  suspendTimer = null;
+function showToggle(id, on, noun, onIcon, offIcon) {
+  const button = $(id);
+  const label = on ? `Disable ${noun}` : `Enable ${noun}`;
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.setAttribute("aria-pressed", String(on));
+  setIcon(button.querySelector("[data-icon]"), on ? onIcon : offIcon);
+  button.querySelector(".button-label").textContent = `${noun[0].toUpperCase()}${noun.slice(1)} ${on ? "on" : "off"}`;
+}
+function quietIfSilent() {
+  clearTimeout(suspendTimer);
+  // Let the music fade before the audio clock stops.
+  if (!soundOn && !musicOn) suspendTimer = setTimeout(() => !soundOn && !musicOn && audio.suspend(), 400);
+}
 function setSound(on, { persist = true, start = true } = {}) {
   soundOn = on;
-  if (persist)
-    try {
-      localStorage.setItem(SOUND_KEY, on ? "on" : "off");
-    } catch {}
-  $("sound").setAttribute(
-    "aria-label",
-    soundOn ? "Disable sound" : "Enable sound",
-  );
-  $("sound").title = soundOn ? "Disable sound" : "Enable sound";
-  $("sound").setAttribute("aria-pressed", String(soundOn));
-  setIcon(
-    $("sound").querySelector("[data-icon]"),
-    soundOn ? "soundOn" : "soundOff",
-  );
-  $("sound").querySelector(".button-label").textContent = soundOn
-    ? "Sound on"
-    : "Sound off";
-  clearTimeout(suspendTimer);
-  if (soundOn) {
+  if (persist) remember(SOUND_KEY, on);
+  showToggle("sound", on, "sound", "soundOn", "soundOff");
+  if (on) {
+    clearTimeout(suspendTimer);
+    if (start) sound("open");
+  } else {
+    audio.stopVoices();
+    quietIfSilent();
+  }
+}
+function setMusic(on, { persist = true, start = true } = {}) {
+  musicOn = on;
+  if (persist) remember(MUSIC_KEY, on);
+  showToggle("music", on, "music", "musicOn", "musicOff");
+  if (on) {
+    clearTimeout(suspendTimer);
     if (!start) return;
-    sound("open");
     music.setEnabled(true);
     syncMusic();
   } else {
     music.setEnabled(false);
-    // Let the music fade before the audio clock stops.
-    suspendTimer = setTimeout(() => !soundOn && audio.suspend(), 400);
+    quietIfSilent();
   }
 }
 $("sound").addEventListener("click", () => setSound(!soundOn));
-if (readStored(SOUND_KEY) === "on") {
-  setSound(true, { persist: false, start: false });
-  const begin = () => {
+$("music").addEventListener("click", () => setMusic(!musicOn));
+if (readStored(SOUND_KEY) === "on") setSound(true, { persist: false, start: false });
+if (readStored(MUSIC_KEY) === "on") {
+  setMusic(true, { persist: false, start: false });
+  const begin = (event) => {
     removeEventListener("pointerdown", begin, true);
     removeEventListener("keydown", begin, true);
-    if (soundOn && !music.enabled) {
+    // A click on the Music button itself is that button's job.
+    if (event.target?.closest?.("#music")) return;
+    if (musicOn && !music.enabled) {
       music.setEnabled(true);
       syncMusic();
     }
@@ -977,7 +998,7 @@ document.addEventListener("visibilitychange", () => {
     stopTravel();
     engine.save();
     audio.suspend();
-  } else if (soundOn && music.enabled) {
+  } else if (musicOn && music.enabled) {
     audio.prepare();
     syncMusic();
   }

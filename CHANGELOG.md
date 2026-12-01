@@ -10,7 +10,7 @@ When shipping a product version, add a short entry here and on `/changelog/`, th
 - The town has a wistful pastoral waltz; the caves have slow, mysterious music that grows slower and darker with depth; the volcano has driving strings, war drums and horn calls
 - When a creature comes near, a tension layer of trembling strings and a heartbeat rises, and fades when it's gone
 - Shops and panels lower the music while they're open, and an expedition's end plays a short lament
-- Turn sound on in the top bar; the game remembers your choice, and the menu has a music volume slider
+- Music has its own on/off button in the top bar, separate from sound effects; both choices are remembered, and the menu has a music volume slider
 - Moving the mouse over the home page's 3D town no longer throws errors
 
 ## 1.11.0 — Into the dark

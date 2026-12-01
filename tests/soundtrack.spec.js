@@ -62,10 +62,11 @@ test("every area renders its own clean, audible music", async ({ page }) => {
   expect(stats.differs).toBe(true);
 });
 
-test("sound on starts the soundtrack and it follows the expedition", async ({ page }) => {
+test("music on starts the soundtrack and it follows the expedition", async ({ page }) => {
   await start(page);
   expect((await music(page)).enabled).toBe(false);
-  await page.locator("#sound").click();
+  await page.locator("#music").click();
+  await expect(page.locator("#music")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => (await music(page)).context).toBe("running");
   expect(await music(page)).toMatchObject({ enabled: true, area: "town", interior: false });
   await expect.poll(async () => (await music(page)).voices).toBeGreaterThan(0);
@@ -112,21 +113,38 @@ test("sound on starts the soundtrack and it follows the expedition", async ({ pa
   await page.evaluate(() => died(GNOME, true));
   await expect.poll(async () => (await music(page)).area).toBe("lament");
 
-  // Sound off stops the music.
-  await page.locator("#sound").click();
+  // Music off stops the music.
+  await page.locator("#music").click();
   expect((await music(page)).enabled).toBe(false);
 });
 
-test("the sound choice and music volume are remembered", async ({ page }) => {
+test("sound effects and music switch independently", async ({ page }) => {
   await start(page);
   await page.locator("#sound").click();
+  expect((await music(page)).enabled).toBe(false);
+  await page.locator("#music").click();
+  await expect.poll(async () => (await music(page)).context).toBe("running");
+  // Effects off: the music keeps playing.
+  await page.locator("#sound").click();
+  await expect(page.locator("#sound")).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(600);
+  expect(await music(page)).toMatchObject({ enabled: true, context: "running" });
+  // Both off: the audio clock stops.
+  await page.locator("#music").click();
+  await expect.poll(async () => (await music(page)).context).toBe("suspended");
+});
+
+test("the music choice and volume are remembered", async ({ page }) => {
+  await start(page);
+  await page.locator("#music").click();
   await page.locator("#pause").click();
   await page.locator("#music-volume").fill("35");
   expect((await music(page)).volume).toBeCloseTo(0.35, 2);
   await page.locator("#resume-game").click();
   await page.reload();
   await expect(page.locator("#loading")).toBeHidden({ timeout: 15000 });
-  await expect(page.locator("#sound")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#music")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#sound")).toHaveAttribute("aria-pressed", "false");
   // Browsers only allow audio after a gesture: music waits for the first click.
   expect((await music(page)).enabled).toBe(false);
   expect((await music(page)).volume).toBeCloseTo(0.35, 2);

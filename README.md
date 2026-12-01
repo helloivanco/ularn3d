@@ -57,7 +57,7 @@ Stair names and messages explicitly say up or down, with different physical desi
 
 Fountain prompts use “wash,” and drained fountains visibly lose their water and explicitly say they are dry with no water remaining. These wording changes preserve the original draining behavior and saved fountain state.
 
-Enable sound in the top bar for an orchestral soundtrack, separate weapon-family sounds and distinct synthesized cues for all 39 spells. The music has its own piece for the town, the caves (slower and darker with depth) and the volcano, a tension layer when a creature comes near, and a lament when an expedition ends; set its volume in the menu. Accepted casts animate the hero and show their visible projectile path; cancelled or rejected spells do not produce casting feedback. Sounds and artwork work offline.
+Enable Sound in the top bar for separate weapon-family sounds and distinct synthesized cues for all 39 spells, and Music for an orchestral soundtrack. The music has its own piece for the town, the caves (slower and darker with depth) and the volcano, a tension layer when a creature comes near, and a lament when an expedition ends; set its volume in the menu. Accepted casts animate the hero and show their visible projectile path; cancelled or rejected spells do not produce casting feedback. Sounds and artwork work offline.
 
 The interface uses 35 original SVG icons with consistent strokes and sizing, distinct class emblems, and a matching Ularn sigil and favicon. Equipment and action icons stay sharp on desktop and phone displays.
 
