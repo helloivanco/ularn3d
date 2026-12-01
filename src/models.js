@@ -195,7 +195,11 @@ export function fillWieldedWeapon(grip, weapon = null) {
 }
 
 export function hero(character = "Adventurer") {
-  return heroModel(character);
+  const g = heroModel(character);
+  // The gold ring at the hero's feet, as since the first build: the eye finds
+  // the hero at once among creatures, loot and the cave's gloom.
+  ring(g, 0xe6d091, 0.38, 0.012).name = "hero-ring";
+  return g;
 }
 function windowDetail(g, x, y, z, w = 0.25, h = 0.33) {
   block(g, "wood", 0x544c39, x, y, z, w + 0.07, h + 0.07, 0.055);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { P, Sculpt, wingGeometry, lathe, hash, sharedContactShadow } from "./kit.js";
+import { shadeInCaves, CAVE_SHADE } from "./cave-shade.js";
 
 /*
  * Every Ularn creature as a sculpted 3D model. Models face +Z (south, toward
@@ -612,15 +613,56 @@ function chest() {
   return finish(model, { rig: "blob", height: 0.5, shadow: 0.36 });
 }
 
-/* Shared finishing: contact shadow, rig data and pivot names for animation. */
+/*
+ * How much larger than life a creature stands so it reads at a glance from the
+ * overhead camera, as the 1.3.19 sprite cards did: small creatures grow toward
+ * the hero's height, every creature grows a little, and none outgrows its tile.
+ */
+export function readableScale(height, footprint = 0) {
+  let k = Math.min(1.4, Math.max(1.15, 0.78 / height));
+  if (footprint) k = Math.min(k, Math.max(1, 1.05 / footprint));
+  return k;
+}
+
+/*
+ * The ground arrow every creature had in 1.3.19: a small peach wedge at the
+ * front of its tile, pointing the way it faces. It marks where a creature
+ * stands even at the edge of the lantern light.
+ */
+const headingShape = new THREE.Shape();
+headingShape.moveTo(0, 0.16);
+headingShape.lineTo(-0.1, -0.1);
+headingShape.lineTo(0.1, -0.1);
+headingShape.closePath();
+const headingGeometry = new THREE.ShapeGeometry(headingShape);
+headingGeometry.userData.shared = true;
+const headingMaterial = shadeInCaves(new THREE.MeshBasicMaterial({ color: 0xe59b79, side: THREE.DoubleSide }), CAVE_SHADE.figure);
+headingMaterial.userData.shared = true;
+
+/* Shared finishing: readable size, contact shadow, heading arrow and rig data. */
 function finish(model, { rig, height, shadow, float = 0, segments = 0, sx, sz }) {
   const group = new THREE.Group();
   group.name = "creature";
+  // Sized from the sculpt's real extent (hats, horns and tails included).
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  const k = readableScale(size.y || height, Math.max(size.x, size.z));
+  model.scale.setScalar(k);
+  // Grow from the ground: the lowest point keeps its height, so a base that
+  // sat just above the floor never sinks into the contact shadow's plane.
+  model.position.y = bounds.min.y * (1 - k);
+  model.userData.baseScale = k;
   group.add(model);
-  const blob = sharedContactShadow(Math.min(0.48, shadow * 0.75), 0.45);
-  if (sx && sz) blob.scale.set(Math.min(0.95, sx), 1, Math.min(0.95, sz));
+  const blob = sharedContactShadow(Math.min(0.48, shadow * 0.75 * k), 0.45);
+  if (sx && sz) blob.scale.set(Math.min(0.95, sx * k), 1, Math.min(0.95, sz * k));
   group.add(blob);
-  group.userData.creature = { rig, height, float, segments };
+  const heading = new THREE.Mesh(headingGeometry, headingMaterial);
+  heading.name = "creature-heading";
+  heading.rotation.x = Math.PI / 2; // lies flat, tip toward +Z (the way the creature faces)
+  heading.position.set(0, 0.035, 0.39);
+  group.add(heading);
+  // `float` drives a bob inside the (already scaled) model, so it stays in model units.
+  group.userData.creature = { rig, height: height * k, float, segments };
   return group;
 }
 
