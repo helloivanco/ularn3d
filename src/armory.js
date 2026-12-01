@@ -24,7 +24,9 @@ function sword(S, { len = 0.78, width = 0.07, blade = STEEL, guard = GOLD, grip 
   S.add(slab(`blade:${len}:${width}`, bladeShape(len, width), 0.014, 0.006), blade, { at: [0, 0.05, 0], finish: glow ? "glow" : "metal" });
   // Fuller: a darker groove down the blade on both faces.
   box(S, darken(blade), 0, 0.05 + len * 0.42, 0, width * 0.2, len * 0.62, 0.02, { finish: "metal" });
-  if (glow) S.add(slab(`aura:${len}:${width}`, bladeShape(len * 1.04, width * 1.9), 0.004, 0), glow, { at: [0, 0.03, 0], finish: "ghost" });
+  // The aura rises from just above the guard: started inside it, its faces
+  // met the guard's and shimmered.
+  if (glow) S.add(slab(`aura:${len}:${width}`, bladeShape(len * 0.99, width * 1.9), 0.004, 0), glow, { at: [0, 0.07, 0], finish: "ghost" });
   box(S, guard, 0, 0.045, 0, guardW, 0.035, 0.05, { finish: "metal" });
   ball(S, guard, -guardW / 2, 0.045, 0, 0.025, { finish: "metal" });
   ball(S, guard, guardW / 2, 0.045, 0, 0.025, { finish: "metal" });

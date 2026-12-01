@@ -100,7 +100,8 @@ function humanoid(o) {
   if (o.belly) ball(body, o.belly, 0, hipY + torsoH * 0.4, chestZ + w * 0.48, w * 0.72, torsoH * 0.36, w * 0.42);
   if (o.belt !== false && !o.robe) {
     cyl(body, o.belt ?? 0x3a2a1c, 0, hipY + torsoH * 0.14, chestZ, w * 0.96, torsoH * 0.11, { finish: "cloth" });
-    box(body, 0xcaa65a, 0, hipY + torsoH * 0.14, chestZ + w * 0.92, w * 0.32, torsoH * 0.1, w * 0.08, { finish: "metal" });
+    // The buckle stands taller than the belt; flush with it, their faces fought.
+    box(body, 0xcaa65a, 0, hipY + torsoH * 0.14, chestZ + w * 0.92, w * 0.32, torsoH * 0.16, w * 0.08, { finish: "metal" });
   }
   if (o.armor) {
     cap(body, o.armor, 0, hipY + torsoH * 0.64, chestZ + 0.01, w * 2.18, torsoH * 0.78, w * 1.62, { rot: [lean * 0.45, 0, 0], finish: "metal" });
@@ -145,14 +146,15 @@ function humanoid(o) {
   if (o.ears === "big") for (const side of [-1, 1])
     ball(head, face, side * headR * 1.05, headY + headR * 0.15, hz, headR * 0.12, headR * 0.48, headR * 0.34, { rot: [0, 0, -side * 0.5] });
   if (o.beard) cone(head, o.beard, 0, headY - headR * 0.78, hz + headR * 0.56, headR * 0.64, headR * 1.15, { rot: [Math.PI + 0.25, 0, 0], finish: "cloth" });
-  if (o.hair) ball(head, o.hair, 0, headY + headR * 0.24, hz - headR * 0.16, headR * 1.07, headR * 0.94, headR * 1.06, { finish: "cloth" });
+  // A helm covers the hair: the two near-identical shells flickered.
+  if (o.hair && o.hat !== "helm") ball(head, o.hair, 0, headY + headR * 0.24, hz - headR * 0.16, headR * 1.07, headR * 0.94, headR * 1.06, { finish: "cloth" });
   if (o.hat === "cone") {
     cone(head, o.hatColor ?? 0xb3382c, 0, headY + headR * 1.25, hz - headR * 0.1, headR * 0.98, headR * 1.85, { finish: "cloth", rot: [-0.18, 0, 0] });
     cyl(head, o.hatColor ?? 0xb3382c, 0, headY + headR * 0.42, hz, headR * 1.02, headR * 0.14, { finish: "cloth" });
   } else if (o.hat === "top") {
     cyl(head, o.hatColor ?? 0x24502e, 0, headY + headR * 1.25, hz, headR * 0.7, headR * 1.0, { finish: "cloth" });
     cyl(head, o.hatColor ?? 0x24502e, 0, headY + headR * 0.75, hz, headR * 1.25, headR * 0.12, { finish: "cloth" });
-    cyl(head, 0xe8c547, 0, headY + headR * 0.9, hz, headR * 0.72, headR * 0.16, { finish: "metal" });
+    cyl(head, 0xe8c547, 0, headY + headR * 0.9, hz, headR * 0.78, headR * 0.16, { finish: "metal" }); // band proud of the crown
   } else if (o.hat === "hood") {
     ball(head, o.hatColor ?? cloth, 0, headY + headR * 0.15, hz - headR * 0.18, headR * 1.22, headR * 1.16, headR * 1.16, { finish: "cloth" });
     spike(head, o.hatColor ?? cloth, 0, headY + headR * 0.9, hz - headR * 0.75, headR * 0.5, headR * 0.9, { rot: [-1.2, 0, 0], finish: "cloth" });
