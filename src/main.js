@@ -1,6 +1,7 @@
 import "./style.css";
 import "./hud.css";
 import { GameAudio } from "./audio.js";
+import { Soundtrack } from "./music.js";
 import { World } from "./world.js";
 import { iconMarkup, mountIcons, setIcon } from "./icons.js";
 import { groundHoverInfo } from "./item-tooltips.js";
@@ -31,6 +32,7 @@ let character = "Adventurer",
   walking = null,
   soundOn = false,
   audio = new GameAudio(),
+  music = null,
   toastTimer,
   lastHP = null,
   graphicsLost = false;
@@ -373,7 +375,24 @@ function update() {
   }
   drawMap();
 }
+/* How close the nearest visible creature is: 1 when adjacent, 0 beyond 6 tiles. */
+function dangerNear(s) {
+  if (!s || s.level === 0 || s.over) return 0;
+  let nearest = Infinity;
+  for (const t of s.tiles)
+    if (t.monster) nearest = Math.min(nearest, Math.max(Math.abs(t.x - s.x), Math.abs(t.y - s.y)));
+  return Math.max(0, Math.min(1, (7 - nearest) / 5));
+}
+function syncMusic() {
+  if (!music?.enabled) return;
+  music.setScene(
+    state
+      ? { level: state.level, over: state.over, interior: !state.maze && !state.over, danger: dangerNear(state) }
+      : { level: 0 },
+  );
+}
 window.addEventListener("ularn:update", update);
+window.addEventListener("ularn:update", syncMusic);
 window.addEventListener("resize", () => {
   if (state) drawMap();
   const panel = document.querySelector(".map-panel");
@@ -826,8 +845,32 @@ $("minimap").addEventListener("click", (event) => {
   const t = state.tiles.find((tile) => tile.x === x && tile.y === y);
   if (t) travel(t);
 });
-$("sound").addEventListener("click", () => {
-  soundOn = !soundOn;
+/*
+ * Sound on means effects and the soundtrack. The choice is remembered; a
+ * returning player's music starts on their first click or key, since browsers
+ * only allow audio after a gesture.
+ */
+const SOUND_KEY = "ularn3d.sound";
+const MUSIC_VOLUME_KEY = "ularn3d.musicVolume";
+const readStored = (key) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const storedVolume = Number(readStored(MUSIC_VOLUME_KEY));
+music = new Soundtrack(() => audio.prepare(), {
+  volume: Number.isFinite(storedVolume) && readStored(MUSIC_VOLUME_KEY) !== null ? storedVolume / 100 : 0.7,
+});
+window.ularnMusic = Object.freeze({ status: () => music.status() });
+let suspendTimer = null;
+function setSound(on, { persist = true, start = true } = {}) {
+  soundOn = on;
+  if (persist)
+    try {
+      localStorage.setItem(SOUND_KEY, on ? "on" : "off");
+    } catch {}
   $("sound").setAttribute(
     "aria-label",
     soundOn ? "Disable sound" : "Enable sound",
@@ -841,8 +884,39 @@ $("sound").addEventListener("click", () => {
   $("sound").querySelector(".button-label").textContent = soundOn
     ? "Sound on"
     : "Sound off";
-  if (soundOn) sound("open");
-  else audio.suspend();
+  clearTimeout(suspendTimer);
+  if (soundOn) {
+    if (!start) return;
+    sound("open");
+    music.setEnabled(true);
+    syncMusic();
+  } else {
+    music.setEnabled(false);
+    // Let the music fade before the audio clock stops.
+    suspendTimer = setTimeout(() => !soundOn && audio.suspend(), 400);
+  }
+}
+$("sound").addEventListener("click", () => setSound(!soundOn));
+if (readStored(SOUND_KEY) === "on") {
+  setSound(true, { persist: false, start: false });
+  const begin = () => {
+    removeEventListener("pointerdown", begin, true);
+    removeEventListener("keydown", begin, true);
+    if (soundOn && !music.enabled) {
+      music.setEnabled(true);
+      syncMusic();
+    }
+  };
+  addEventListener("pointerdown", begin, true);
+  addEventListener("keydown", begin, true);
+}
+const musicVolume = $("music-volume");
+musicVolume.value = String(Math.round(music.volume * 100));
+musicVolume.addEventListener("input", () => {
+  music.setVolume(Number(musicVolume.value) / 100);
+  try {
+    localStorage.setItem(MUSIC_VOLUME_KEY, musicVolume.value);
+  } catch {}
 });
 const openFieldGuide = (sectionId) => {
   stopTravel();
@@ -903,6 +977,9 @@ document.addEventListener("visibilitychange", () => {
     stopTravel();
     engine.save();
     audio.suspend();
+  } else if (soundOn && music.enabled) {
+    audio.prepare();
+    syncMusic();
   }
 });
 
