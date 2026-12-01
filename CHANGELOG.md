@@ -4,6 +4,17 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.14.2 — Travel that keeps going, caves you can read
+
+- Clicking to travel always takes you at least one step, even with a creature nearby, so you are never stuck. Travel now pauses only when something changes: a creature comes near, moves toward you or follows you, or arrives right beside you (or you are hurt)
+- "Near" means a short walk away, so a creature on the far side of a wall no longer stops you
+- Travel takes the straight route instead of zig-zagging between equally short paths
+- Creatures are easy to spot again, as they were in 1.3.19: each stands on a small ground arrow showing where it is and which way it faces, and small creatures such as gnomes, kobolds and lemmings stand larger, about as tall as you, without spilling off their square
+- Your hero stands in a gold ring again, so you find yourself at a glance among creatures, loot and the cave's shadows
+- The lantern lights far more of the cave: everything within about three steps is fully lit and only the far edges of the screen dim, so you can read the cave as easily as in 1.3.19 with a touch of shadow at the edges
+- Walls now lower in front of any creature, item, chest, staircase or fountain you know about, not only in front of you, so nothing hides behind a wall
+- On Balanced the game stands still while nothing moves and draws nothing, as in 1.3.19, so it stays light on laptops and batteries. Cinematic keeps creatures and loot gently moving between turns
+
 ## 1.14.1 — No bare page
 
 - Opening the game, or starting a new expedition, never flashes the page's raw text before it is styled. Until the game's look has loaded you see only the dark "Preparing the caves…" screen

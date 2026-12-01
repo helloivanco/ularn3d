@@ -410,10 +410,19 @@ test("idle and hidden rendering stops and gameplay wakes it without accumulating
   await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(hidden);
   await page.evaluate(() => { setMonster(13, 8, createMonster(GNOME)); paint(); });
   await expect.poll(() => page.evaluate(() => ularnGraphics.creatures().length)).toBe(1);
-  // A living creature breathes between turns at a gentle 30 fps.
-  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().frameLimit)).toBe(30);
-  const spawned = await page.evaluate(() => ularnGraphics.metrics().renderedFrames);
-  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(spawned);
+  // On Balanced the scene stands still once the creature has arrived, as in
+  // 1.3.19: no frames are drawn while nothing moves, even with a creature in view.
+  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().frameLimit), { timeout: 8000 }).toBe(0);
+  const settled = await page.evaluate(() => ularnGraphics.metrics().renderedFrames);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBe(settled);
+  // Cinematic lets creatures breathe between turns at a gentle 30 fps.
+  await page.locator("#pause").click();
+  await page.locator("#graphics-quality").selectOption("cinematic");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().frameLimit), { timeout: 8000 }).toBe(30);
+  const breathing = await page.evaluate(() => ularnGraphics.metrics().renderedFrames);
+  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(breathing);
   const before = await page.evaluate(() => ularnGraphics.metrics());
   await page.evaluate(() => {
     for (let i = 0; i < 80; i++) {

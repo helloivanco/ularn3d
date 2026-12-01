@@ -11,16 +11,19 @@ import * as THREE from "three";
  * dark. Town sets `amount` to 0 and is untouched.
  */
 export const CAVE_SHADE = {
-  /* Tiles of full lantern light around the hero, then the fall-off. */
-  inner: 1.1,
-  outer: 5.6,
-  /* Linear light left on the stone at the far edge (about 35% perceived). */
-  stone: 0.12,
+  /* Tiles of full lantern light around the hero, then the fall-off. The pool
+     covers most of the default view, as the playtester who loved 1.3.19's
+     even light preferred; only the far edges of the screen dim. */
+  inner: 3.5,
+  outer: 10,
+  /* Linear light left on the stone at the far edge (about 58% perceived). */
+  stone: 0.3,
   /* Creatures, the hero and loot keep more, so silhouettes stay readable. */
-  figure: 0.3,
+  figure: 0.55,
   /* Lantern warmth near the hero; cool blue-grey in the dark. */
   warm: [0.96, 0.87, 0.72],
-  cold: [0.6, 0.72, 0.95],
+  /* With the brighter far floor a strong blue read as moonlight; keep it a hint. */
+  cold: [0.76, 0.82, 0.93],
 };
 
 export const caveUniforms = {

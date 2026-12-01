@@ -17,7 +17,7 @@ import { caveUniforms } from "./cave-shade.js";
 import { Outskirts, lawnDetails, townWallworks } from "./outskirts.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
-import { wallHeight, WALL_FULL } from "./wall-cut.js";
+import { wallHeight, hidesFocus, FOCUS_REACH, WALL_CUT, WALL_FULL } from "./wall-cut.js";
 import {
   box,
   block,
@@ -665,9 +665,14 @@ export class World {
     this.renderer.setPixelRatio(this.targetPixelRatio * scale);
     this.composer?.setPixelRatio(this.renderer.getPixelRatio());
   }
-  /* Creatures and the hero breathe between turns unless motion is reduced. */
+  /*
+   * Creatures and loot breathe between turns on Cinematic. Balanced stands
+   * still once nothing moves, drawing no frames at all, as 1.3.19 did, so it
+   * stays light on laptops and batteries.
+   */
   ambientLife() {
-    return !this.reduced && !this.paused && !!this.state && (this.monsters.size > 0 || this.lootProps.length > 0);
+    return this.quality !== "balanced" && !this.reduced && !this.paused && !!this.state &&
+      (this.monsters.size > 0 || this.lootProps.length > 0);
   }
   frameLimit() {
     if (this.paused) return 4;
@@ -1461,6 +1466,17 @@ export class World {
     if (toward.lengthSq() < 1e-8) return;
     toward.normalize();
     const town = this.state.level === 0;
+    // Walls also lower in front of anything the player knows is there, not only
+    // the hero: creatures, loot, stairs, chests and fountains stand shorter than
+    // a wall and were hidden behind it. Doors sit in the walls and need nothing.
+    const focus = town
+      ? []
+      : this.state.tiles.filter(
+          (t) =>
+            (t.monster || (t.id && !t.wall && t.doorFacing == null)) &&
+            (t.x !== this.state.x || t.y !== this.state.y) &&
+            Math.max(Math.abs(t.x - this.state.x), Math.abs(t.y - this.state.y)) <= FOCUS_REACH,
+        );
     // Town heights never change. Skip player/orbit from the cache key so a
     // plaza walk does not rebuild every wall matrix.
     const viewKey = town
@@ -1471,6 +1487,7 @@ export class World {
           Math.round(toward.x * 50),
           Math.round(toward.z * 50),
           this.wallLayout,
+          focus.map((t) => t.y * 128 + t.x).join(","),
         ].join(":");
     if (this.wallView === viewKey) return;
     this.wallView = viewKey;
@@ -1482,7 +1499,10 @@ export class World {
       const t = this.wallCells[i],
         dx = t.x - this.state.x,
         dz = t.y - this.state.y;
-      const h = wallHeight(dx, dz, toward.x, toward.z, town);
+      const h =
+        !town && focus.some((f) => hidesFocus(t.x - f.x, t.y - f.y, toward.x, toward.z))
+          ? WALL_CUT
+          : wallHeight(dx, dz, toward.x, toward.z, town);
       if (!layoutChanged && this.wallHeightAt[i] === h) continue;
       this.wallHeightAt[i] = h;
       changed++;
@@ -1740,7 +1760,8 @@ export class World {
       this.hasMotion = true;
     }
     body.position.z = z;
-    body.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
+    const s = body.userData.baseScale ?? 1; // creatures stand larger than life (creatures.js)
+    body.scale.set(s * (1 + squash * 0.5), s * (1 - squash), s * (1 + squash * 0.5));
   }
   actorAt(tile) {
     if (!tile) return null;

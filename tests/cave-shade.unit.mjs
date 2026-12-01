@@ -20,13 +20,16 @@ test("full lantern light at the hero, dim but readable beyond the pool", () => {
     assert.ok(light <= previous + 1e-12, `light rises again at ${d}`);
     previous = light;
   }
-  // Explored stone never goes black: about a third of its colour survives.
-  assert.ok(perceived(caveLight(20)) > 0.3);
-  assert.ok(perceived(caveLight(20)) < 0.45);
-  // Three tiles out is clearly darker than where the hero stands.
-  assert.ok(perceived(caveLight(3)) < 0.85);
+  // Explored stone never goes black: more than half its colour survives.
+  assert.ok(perceived(caveLight(20)) > 0.5);
+  assert.ok(perceived(caveLight(20)) < 0.7);
+  // The lantern lights the hero's surroundings fully, out past three tiles,
+  // and only the far edges of the default view (about eight tiles) dim.
+  assert.equal(caveLight(3), 1);
+  assert.ok(perceived(caveLight(8)) < 0.85);
   // A creature at the edge of the light keeps more than the stone does.
-  assert.ok(perceived(caveLight(8, CAVE_SHADE.figure)) > 0.5);
+  assert.ok(perceived(caveLight(12, CAVE_SHADE.figure)) > 0.7);
+  assert.ok(CAVE_SHADE.figure > CAVE_SHADE.stone);
 });
 
 test("the gloom chains other shader patches and keeps program keys apart", () => {
