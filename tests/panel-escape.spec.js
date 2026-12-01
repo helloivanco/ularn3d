@@ -105,6 +105,7 @@ test("after death the Esc ✕ starts a new expedition", async ({ page }) => {
   await expect(page.locator("#LARN")).not.toContainText("Global scoreboard");
   await expect(page.locator("#LARN")).toContainText("escape to start a new expedition");
   await page.getByRole("button", { name: "Close game panel" }).click();
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 30000 });
   await expect(page.locator("#welcome")).toBeVisible();
 });
 
@@ -113,5 +114,7 @@ test("after death the Escape key also starts a new expedition", async ({ page })
   await page.evaluate(() => died(GNOME, true));
   await expect.poll(() => page.evaluate(() => window.ularn.snapshot().over)).toBe(true);
   await page.keyboard.press("Escape");
+  // The new page stays behind the loading screen until it is styled and ready.
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 30000 });
   await expect(page.locator("#welcome")).toBeVisible();
 });

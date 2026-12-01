@@ -229,6 +229,7 @@ test("death ends the run, clears autosave, and allows a fresh expedition", async
   await page.keyboard.press("Enter");
   await expect(page.locator("#LARN")).toContainText(/score|visitor|winner/i);
   await page.locator("#new-after-death").click();
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 30000 });
   await expect(page.locator("#welcome")).toBeVisible();
 });
 test("mobile controls, dialogs and layout fit a phone", async ({ page }) => {

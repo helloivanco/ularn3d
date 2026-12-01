@@ -4,6 +4,10 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.14.1 — No bare page
+
+- Opening the game, or starting a new expedition, never flashes the page's raw text before it is styled. Until the game's look has loaded you see only the dark "Preparing the caves…" screen
+
 ## 1.14.0 — A clear farewell
 
 - When an expedition ends you now see what happened: "You have fallen", what killed you and where, your calling, level, experience, gold and time, and your last moments. This replaces the classic engine's text-mode map, a dark screen of symbols that made little sense in 3D

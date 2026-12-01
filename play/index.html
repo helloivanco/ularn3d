@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0c1417" />
     <style>
-      /* First paint before the stylesheet: the game's colours, not a bare page. */
+      /* Until the game's stylesheet applies, paint only the loading screen, never the bare page.
+         style.css makes the body visible again. */
       html { background: #0b161b; color: #c8d4c9; color-scheme: dark; }
       a { color: #d9c08a; }
+      body { margin: 0; visibility: hidden; }
+      #loading { visibility: visible; position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0b161b; color: #d7bc83; font: 22px Georgia, serif; }
     </style>
+    <!-- Without scripts nothing will hide the loading screen, so never hide the page either. -->
+    <noscript><style>body { visibility: visible; }</style></noscript>
     <title>Play Ularn 3D — Free Online or Download for Windows</title>
     <meta name="description" content="Play Ularn 3D, a free turn-based dungeon crawler, in your browser. Explore 20 floors with eight classes, or download the Windows game for offline adventures." />
     <meta name="robots" content="index, follow, max-image-preview:large" />
