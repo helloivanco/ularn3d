@@ -348,9 +348,19 @@
             </button>
           </div>
           <div class="terminal-scroll"><pre id="LARN" tabindex="-1"></pre></div>
+          <section id="death-summary" hidden aria-live="polite">
+            <h2 id="death-heading">You have fallen.</h2>
+            <p id="death-cause"></p>
+            <dl id="death-stats"></dl>
+            <div id="death-moments">
+              <p class="eyebrow">LAST MOMENTS</p>
+              <ol id="death-log"></ol>
+            </div>
+          </section>
           <div class="terminal-footer">
-            <button data-key="space">Continue / next page</button
-            ><button data-key="return">Enter ↵</button
+            <button id="next-page" data-key="space">Continue / next page</button
+            ><button id="enter-key" data-key="return">Enter ↵</button
+            ><button id="view-scores" data-key="return" hidden>View scoreboard ↵</button
             ><button id="return-to-game" data-key="escape" data-close="panel">Return to game</button
             ><button id="new-after-death" hidden>
               New expedition <span data-icon="northeast"></span>

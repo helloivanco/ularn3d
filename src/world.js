@@ -317,7 +317,9 @@ export class World {
     ring(this.marker, 0xf0d491, 0.46, 0.018);
     this.marker.visible = false;
     this.scene.add(this.marker);
-    this.waterMaterial = mat(0x123b43, { metalness: 0.65, roughness: 0.28 });
+    // Clear, slightly green water: the lake bed's sand and depth show through,
+    // so the shore reads as shallows rather than a hole cut in the meadow.
+    this.waterMaterial = mat(0x2a5f63, { metalness: 0.1, roughness: 0.1, transparent: true, opacity: 0.74 });
     this.waterTime = { value: 0 };
     this.waterMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.waterTime = this.waterTime;

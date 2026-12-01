@@ -226,7 +226,8 @@ try {
   );
   $("graphics-quality").value = world.quality;
   if (reduced) world.controls.autoRotate = false;
-  $("loading").hidden = true;
+  $("loading").classList.add("faded");
+  setTimeout(() => ($("loading").hidden = true), reduced ? 0 : 260);
 } catch (error) {
   console.error(error);
   $("loading").innerHTML =
@@ -293,6 +294,60 @@ const syncJournal = (rawLog) => {
   }
   if (stickToBottom) el.scrollTop = el.scrollHeight;
 };
+/* Where an expedition ended, in words: "on floor 3 of the caves". */
+function placeOfEnding(where) {
+  if (where === "H" || where === "0" || where === "") return "in the town of Ularn";
+  if (/^V\d+$/.test(where)) return `at depth ${where.slice(1)} of the volcano`;
+  return `on floor ${where} of the caves`;
+}
+const plainLine = (html) => {
+  const scratch = document.createElement("div");
+  scratch.innerHTML = html;
+  return scratch.textContent.replace(/\s+/g, " ").trim();
+};
+let endingShown = "";
+function showEnding(s, ending) {
+  const key = `${ending.what}|${ending.where}|${s.moves}`;
+  if (key === endingShown) return;
+  endingShown = key;
+  // The engine's cause carries its own colour markup ("a <font …>hobgoblin</font>").
+  const what = plainLine(ending.what || "");
+  const cause = what && what !== "undefined" ? what : "lost";
+  $("death-heading").textContent = ending.winner ? "Victory." : "You have fallen.";
+  $("death-cause").textContent = ending.winner
+    ? `${s.name} found the cure and returned home in ${ending.mobuls} mobuls.`
+    : `${s.name} was ${cause} ${placeOfEnding(ending.where)}.`;
+  const stats = [
+    ["Calling", s.character],
+    ["Level", `${s.rank}${s.title ? ` · ${s.title}` : ""}`],
+    ["Experience", s.xp],
+    ["Gold", ending.score],
+    ["Time spent", `${ending.mobuls} mobuls`],
+  ];
+  $("death-stats").replaceChildren(
+    ...stats.map(([label, value]) => {
+      const row = document.createElement("div");
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = label;
+      dd.textContent = String(value);
+      row.append(dt, dd);
+      return row;
+    }),
+  );
+  const lines = s.log
+    .map(plainLine)
+    .filter((line) => line && !/press enter|scoreboard|replay link/i.test(line))
+    .slice(-4);
+  $("death-log").replaceChildren(
+    ...lines.map((line) => {
+      const li = document.createElement("li");
+      li.textContent = line;
+      return li;
+    }),
+  );
+  $("death-moments").hidden = !lines.length;
+}
 function update() {
   const next = engine.snapshot();
   if (!next) return;
@@ -335,6 +390,16 @@ function update() {
   $("turn-count").textContent = `TURN ${state.moves}`;
   $("time-left").textContent = Math.ceil(state.timeLeft);
   syncJournal(state.log);
+  const ending = state.over ? state.ending : null;
+  const fallen = ending?.stage === "fallen";
+  $("death-summary").hidden = !fallen;
+  document.querySelector(".terminal-scroll").hidden = fallen;
+  $("view-scores").hidden = !fallen;
+  // After death the engine ignores everything but Escape, so these would be
+  // buttons that do nothing.
+  $("enter-key").hidden = state.over;
+  $("next-page").hidden = state.over;
+  if (fallen) showEnding(state, ending);
   const panelOpen = !(state.maze && !state.over);
   $("engine-modal").hidden = !panelOpen;
   // A panel opening or closing over the 3D view: draw a fresh frame so the
@@ -348,8 +413,9 @@ function update() {
   $("return-to-game").hidden = state.over;
   const hasActions =
     $("ACTIONS").children.length > 0 || $("KEYBOARD").children.length > 0;
+  // After death the panel's own buttons cover everything the tray offered.
   $("interaction").hidden =
-    !hasActions || (!state.prompt && state.maze && !state.over);
+    state.over || !hasActions || (!state.prompt && state.maze);
   // Keep native command buttons inside the scrollable game panel.
   // After death the tray belongs in the panel; floating, it covered the
   // panel's "You have been slain" lines.
@@ -639,9 +705,23 @@ function command(key, shift = false) {
   engine.key(key, shift);
   if (before !== `${state.level}:${state.x},${state.y}`) sound("step");
 }
+/*
+ * Leaving for the title (a new expedition, or save & return): fade to the
+ * loading screen first, so the reload continues the same dark screen rather
+ * than blinking from the game to it.
+ */
+function leaveForTitle() {
+  const veil = $("loading");
+  veil.textContent = "Preparing the caves…";
+  veil.classList.add("veil", "faded");
+  veil.hidden = false;
+  void veil.offsetWidth; // start from transparent
+  veil.classList.remove("faded");
+  setTimeout(() => location.reload(), reduced ? 0 : 220);
+}
 /* After death there is no game to return to: Escape starts a new expedition. */
 function newExpedition() {
-  location.reload();
+  leaveForTitle();
 }
 /*
  * Escape buttons. The panel's Esc ✕ and "Return to game" close the whole
@@ -985,7 +1065,7 @@ $("save").addEventListener("click", () =>
   ),
 );
 $("save-exit").addEventListener("click", () => {
-  if (engine.save()) location.reload();
+  if (engine.save()) leaveForTitle();
   else
     $("pause-status").textContent =
       engine.snapshot()?.saveError ||
