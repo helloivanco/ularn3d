@@ -13,6 +13,8 @@
   box-sizing: border-box;
 }
 body {
+  /* play/index.html hides the page until this stylesheet arrives. */
+  visibility: visible;
   margin: 0;
   overflow: hidden;
   font:

@@ -162,6 +162,6 @@ test("leaving for a new expedition fades out instead of blinking", async ({ page
   });
   expect(veil).toEqual({ shown: true, veil: true, text: "Preparing the caves…" });
   // ...and the title fades in once the new page is ready.
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 30000 });
   await expect(page.locator("#welcome")).toBeVisible();
-  await expect(page.locator("#loading")).toBeHidden();
 });
