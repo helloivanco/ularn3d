@@ -18,6 +18,9 @@ app.setPath("sessionData", profilePath);
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 app.commandLine.appendSwitch("enable-gpu-rasterization");
 app.commandLine.appendSwitch("enable-zero-copy");
+// On dual-GPU Windows laptops Chromium otherwise often renders on the
+// integrated chip; ask for the high-performance adapter explicitly.
+app.commandLine.appendSwitch("force_high_performance_gpu");
 
 protocol.registerSchemesAsPrivileged([{
   scheme: SCHEME,

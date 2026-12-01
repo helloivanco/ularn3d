@@ -4,6 +4,18 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.10.0 — Every creature in three dimensions
+
+- All 67 creatures are sculpted 3D models with their own shape, colors and idle life: the lemming is a plump hamster, dragons spread their wings, snakes coil, demons smolder
+- Your hero is a sculpted adventurer with a look for each of the eight classes, swinging arms, a cape and a glowing belt lantern; the weapon in hand is the one you wield
+- Floor loot is 3D: glass potions, sealed scrolls, faceted gems, coin heaps, rings, armor, shields and every weapon. Unidentified potions and scrolls still look alike until you learn them
+- Blows throw sparks, fallen creatures release rising motes, spells burst in their own color, and creatures lunge when they attack you and flinch when struck
+- Sharper everywhere: full resolution with smooth edges on every graphics setting, richer stone and a continuous town lawn. An adaptive governor trims resolution only if frames run long
+- Snappier steps: the camera settles on each move in about half the time
+- Windows asks for the high-performance graphics card on dual-GPU laptops
+- The start screen links read About · What’s new · History · GitHub · Verify download, and stay legible over the town at any width
+- Caves stay evenly lit: models get their depth from baked shading and a constant ambient light, never torches or zoom dimming
+
 ## 1.9.0 — Back to 1.3.19
 
 - The game is the 1.3.19 build again, the version that played best; everything added in 1.3.20–1.8.4 is withdrawn

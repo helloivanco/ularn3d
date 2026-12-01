@@ -33,8 +33,10 @@ test("shared solids stay cheap enough for web GPU fill", () => {
   assert.equal(triangles(group.children[2]), 72);
 });
 
-test("the hero no longer pays rounded-box and dense-torus tax", () => {
-  assert.ok(triangles(hero()) < 900);
+test("the sculpted hero stays within a desktop triangle budget", () => {
+  const count = triangles(hero());
+  assert.ok(count > 2000, `hero should be sculpted, got ${count}`);
+  assert.ok(count < 16000, `hero should stay lean, got ${count}`);
 });
 
 test("pits dart traps and express elevators use distinct graphics", () => {
@@ -69,13 +71,13 @@ test("wielded weapons rebuild into distinct larger attack grips", async () => {
   const { fillWieldedWeapon } = await import("../src/models.js");
   const grip = new THREE.Group();
   fillWieldedWeapon(grip, { id: 31, type: "dagger" });
-  const daggerMeshes = meshCount(grip);
+  const daggerMeshes = triangles(grip);
   const daggerBox = new THREE.Box3().setFromObject(grip);
   const daggerSize = daggerBox.getSize(new THREE.Vector3());
   fillWieldedWeapon(grip, { id: 57, type: "axe" });
-  const axeMeshes = meshCount(grip);
+  const axeMeshes = triangles(grip);
   fillWieldedWeapon(grip, { id: 27, type: "hammer" });
-  const hammerMeshes = meshCount(grip);
+  const hammerMeshes = triangles(grip);
   fillWieldedWeapon(grip, { id: null, type: "unarmed" });
   assert.equal(meshCount(grip), 0);
   assert.notEqual(daggerMeshes, axeMeshes);

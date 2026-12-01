@@ -33,7 +33,7 @@ async function room(page) {
   });
 }
 
-test("overhead view, species art and facing survive monster movement", async ({ page }) => {
+test("overhead view, sculpted species and facing survive monster movement", async ({ page }) => {
   await room(page);
   await page.evaluate(() => {
     setMonster(12, 8, createMonster(GNOME));
@@ -48,9 +48,8 @@ test("overhead view, species art and facing survive monster movement", async ({ 
   await expect.poll(() => page.evaluate(() => ularnGraphics.creatures().length)).toBe(3);
   const before = await page.evaluate(() => ({ creatures: ularnGraphics.creatures(), metrics: ularnGraphics.metrics() }));
   expect(before.metrics.cameraElevation).toBeGreaterThan(55);
-  expect(before.creatures.find((m) => m.species === 2).art).toBe("/engine/img/m2.png");
-  expect(before.creatures.find((m) => m.species === 4).art).toBe("/engine/img/m4.png");
-  expect(before.creatures.find((m) => m.species === 1).art).toBe("/art/monsters/lemming.png");
+  // Every species is a sculpted 3D model, not a sprite card.
+  for (const species of [1, 2, 4]) expect(before.creatures.find((m) => m.species === species).model).toBe("sculpted");
   const lemming = before.creatures.find((m) => m.species === 1);
   const facing = await page.evaluate(() => {
     mmove(11, 9, 10, 9); paint();
@@ -60,7 +59,9 @@ test("overhead view, species art and facing survive monster movement", async ({ 
   });
   expect(facing.left.uid).toBe(lemming.uid);
   expect(facing.right.uid).toBe(lemming.uid);
-  expect(facing.left.mirrored).not.toBe(facing.right.mirrored);
+  // The model turns to face its heading: west and east are opposite yaws.
+  expect(facing.left.yaw).toBeCloseTo(-Math.PI / 2, 3);
+  expect(facing.right.yaw).toBeCloseTo(Math.PI / 2, 3);
   const gnome = before.creatures.find((m) => m.species === 2);
   await page.evaluate(() => { mmove(12, 8, 11, 8); paint(); });
   await expect.poll(() => page.evaluate(() => ularnGraphics.creatures().find((m) => m.species === 2).facing.x)).toBe(-1);
@@ -79,7 +80,7 @@ test("overhead view, species art and facing survive monster movement", async ({ 
   await page.screenshot({ path: "test-results/fountain-drained.png" });
 });
 
-test("notable artifacts use unique camera-facing art that mirrors with orbit", async ({ page }) => {
+test("notable artifacts each get their own sculpted model", async ({ page }) => {
   await room(page);
   const expected = await page.evaluate(() => {
     const placements = [
@@ -105,41 +106,20 @@ test("notable artifacts use unique camera-facing art that mirrors with orbit", a
   });
   await expect.poll(() => page.evaluate(() => ularnGraphics.props().length)).toBe(15);
   const props = await page.evaluate(() => ularnGraphics.props());
-  const byId = Object.fromEntries(props.map((p) => [p.id, p]));
-  const paths = {
-    3: "/art/items/orb-of-enlightenment.png",
-    26: "/art/items/sword-of-slashing.png",
-    27: "/art/items/bessmans-flailing-hammer.png",
-    45: "/art/items/amulet-of-invisibility.png",
-    46: "/art/items/orb-of-dragon-slaying.png",
-    47: "/art/items/scarab-of-negate-spirit.png",
-    48: "/art/items/cube-of-undead-control.png",
-    49: "/art/items/device-of-theft-prevention.png",
-    85: "/art/items/brass-lamp.png",
-    86: "/art/items/hand-of-fear.png",
-    87: "/art/items/talisman-of-the-sphere.png",
-    88: "/art/items/wand-of-wonder.png",
-    89: "/art/items/staff-of-power.png",
-    91: "/art/items/slayer.png",
-    92: "/art/items/elven-chain.png",
-  };
-  for (const { id } of expected) {
-    expect(byId[id].art).toBe(paths[id]);
-  }
+  for (const prop of props) expect(prop.model).toBe("loot");
+  // Fifteen artifacts, fifteen distinct looks.
+  expect(new Set(props.map((p) => p.look)).size).toBe(15);
+  for (const { id } of expected) expect(props.find((p) => p.id === id).look).toBe(String(id));
   const metrics = await page.evaluate(() => ularnGraphics.metrics());
-  // Floor props plus the wielded-weapon art overlay share the item texture cache.
-  expect(metrics.itemTextures).toBeGreaterThanOrEqual(15);
-  expect(metrics.itemTextures).toBeLessThanOrEqual(16);
-  const before = await page.evaluate(() => ularnGraphics.props().find((p) => p.id === 26).mirrored);
+  // Sculpted loot loads no item textures at all.
+  expect(metrics.itemTextures).toBe(0);
   await page.locator("#rotate-left").click();
   await page.locator("#rotate-left").click();
-  await page.locator("#rotate-left").click();
-  await page.locator("#rotate-left").click();
-  await expect.poll(() => page.evaluate(() => ularnGraphics.props().find((p) => p.id === 26).mirrored)).not.toBe(before);
+  await expect.poll(() => page.evaluate(() => ularnGraphics.props().length)).toBe(15);
   await page.screenshot({ path: "test-results/item-art.png" });
 });
 
-test("weapons armor rings gems and consumable tables use unique art", async ({ page }) => {
+test("weapons armor rings gems and consumables each get their own model", async ({ page }) => {
   await room(page);
   const result = await page.evaluate(() => {
     const placements = [
@@ -159,44 +139,26 @@ test("weapons armor rings gems and consumable tables use unique art", async ({ p
     ];
     for (const [x, y, item] of placements) setItem(x, y, item);
     paint();
-    return ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, art: p.art }));
+    return ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, look: p.look, model: p.model }));
   });
   await expect.poll(() => page.evaluate(() => ularnGraphics.props().length)).toBe(40);
-  const byKey = Object.fromEntries(result.map((p) => [`${p.id}:${p.arg}`, p.art]));
-  expect(byKey["28:0"]).toBe("/art/items/sunsword.png");
-  expect(byKey["29:0"]).toBe("/art/items/two-handed-sword.png");
-  expect(byKey["30:0"]).toBe("/art/items/spear.png");
-  expect(byKey["31:0"]).toBe("/art/items/dagger.png");
-  expect(byKey["57:0"]).toBe("/art/items/battle-axe.png");
-  expect(byKey["58:0"]).toBe("/art/items/long-sword.png");
-  expect(byKey["59:0"]).toBe("/art/items/flail.png");
-  expect(byKey["65:0"]).toBe("/art/items/lance-of-death.png");
-  expect(byKey["90:0"]).toBe("/art/items/vorpal-blade.png");
-  expect(byKey["25:0"]).toBe("/art/items/leather-armor.png");
-  expect(byKey["24:0"]).toBe("/art/items/chain-mail.png");
-  expect(byKey["23:0"]).toBe("/art/items/plate-mail.png");
-  expect(byKey["63:0"]).toBe("/art/items/plate-armor.png");
-  expect(byKey["64:0"]).toBe("/art/items/stainless-plate-armor.png");
-  expect(byKey["68:0"]).toBe("/art/items/shield.png");
-  expect(byKey["32:0"]).toBe("/art/items/ring-extra-regeneration.png");
-  expect(byKey["40:0"]).toBe("/art/items/belt-of-striking.png");
-  expect(byKey["50:0"]).toBe("/art/items/diamond.png");
-  expect(byKey["18:50"] || byKey["18:0"]).toMatch(/\/art\/items\/gold-pile\.png/);
-  expect(byKey["43:0"]).toBe("/art/items/book.png");
-  expect(byKey["83:0"]).toBe("/art/items/cookie.png");
-  // Undiscovered potions share one bottle; unique art appears after learning.
-  // Cure dianthroritis is known from the start of an expedition.
-  expect(byKey["42:0"]).toBe("/art/items/potion-unknown.png");
-  expect(byKey["42:1"]).toBe("/art/items/potion-unknown.png");
-  expect(byKey["42:21"]).toBe("/art/items/potion-cure-dianthroritis.png");
+  for (const prop of result) expect(prop.model).toBe("loot");
+  const byKey = Object.fromEntries(result.map((p) => [`${p.id}:${p.arg}`, p.look]));
+  // Every non-consumable item type has its own look.
+  const gear = result.filter((p) => p.id !== 41 && p.id !== 42);
+  expect(new Set(gear.map((p) => p.look)).size).toBe(gear.length);
+  // Undiscovered potions share one bottle; cure dianthroritis is known from the start.
+  expect(byKey["42:0"]).toBe("42:unknown");
+  expect(byKey["42:1"]).toBe("42:unknown");
+  expect(byKey["42:21"]).toBe("42:21");
   // Undiscovered scrolls share one parchment until read or identified.
-  expect(byKey["41:0"]).toBe("/art/items/scroll-unknown.png");
-  expect(byKey["41:19"]).toBe("/art/items/scroll-unknown.png");
-  expect(byKey["41:21"]).toBe("/art/items/scroll-unknown.png");
+  expect(byKey["41:0"]).toBe("41:unknown");
+  expect(byKey["41:19"]).toBe("41:unknown");
+  expect(byKey["41:21"]).toBe("41:unknown");
   await page.screenshot({ path: "test-results/item-art-catalog.png" });
 });
 
-test("discovered potions switch from the shared bottle to unique art", async ({ page }) => {
+test("discovered potions switch from the shared bottle to their own color", async ({ page }) => {
   await room(page);
   const result = await page.evaluate(() => {
     const sleep = createObject(OPOTION, 0);
@@ -204,21 +166,21 @@ test("discovered potions switch from the shared bottle to unique art", async ({ 
     setItem(5, 9, sleep);
     setItem(6, 9, heal);
     paint();
-    const before = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, art: p.art }));
+    const before = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, look: p.look }));
     learnPotion(sleep);
     paint();
-    const after = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, art: p.art }));
+    const after = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, look: p.look }));
     return { before, after };
   });
-  const before = Object.fromEntries(result.before.map((p) => [`${p.id}:${p.arg}`, p.art]));
-  const after = Object.fromEntries(result.after.map((p) => [`${p.id}:${p.arg}`, p.art]));
-  expect(before["42:0"]).toBe("/art/items/potion-unknown.png");
-  expect(before["42:1"]).toBe("/art/items/potion-unknown.png");
-  expect(after["42:0"]).toBe("/art/items/potion-sleep.png");
-  expect(after["42:1"]).toBe("/art/items/potion-unknown.png");
+  const before = Object.fromEntries(result.before.map((p) => [`${p.id}:${p.arg}`, p.look]));
+  const after = Object.fromEntries(result.after.map((p) => [`${p.id}:${p.arg}`, p.look]));
+  expect(before["42:0"]).toBe("42:unknown");
+  expect(before["42:1"]).toBe("42:unknown");
+  expect(after["42:0"]).toBe("42:0");
+  expect(after["42:1"]).toBe("42:unknown");
 });
 
-test("discovered scrolls switch from the shared parchment to unique art", async ({ page }) => {
+test("discovered scrolls switch from the shared parchment to their own seal", async ({ page }) => {
   await room(page);
   const result = await page.evaluate(() => {
     const enchant = createObject(OSCROLL, 0);
@@ -226,21 +188,21 @@ test("discovered scrolls switch from the shared parchment to unique art", async 
     setItem(8, 9, enchant);
     setItem(9, 9, identify);
     paint();
-    const before = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, art: p.art }));
+    const before = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, look: p.look }));
     learnScroll(enchant);
     paint();
-    const after = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, art: p.art }));
+    const after = ularnGraphics.props().map((p) => ({ id: p.id, arg: p.arg, look: p.look }));
     return { before, after };
   });
-  const before = Object.fromEntries(result.before.map((p) => [`${p.id}:${p.arg}`, p.art]));
-  const after = Object.fromEntries(result.after.map((p) => [`${p.id}:${p.arg}`, p.art]));
-  expect(before["41:0"]).toBe("/art/items/scroll-unknown.png");
-  expect(before["41:19"]).toBe("/art/items/scroll-unknown.png");
-  expect(after["41:0"]).toBe("/art/items/scroll-enchant-armor.png");
-  expect(after["41:19"]).toBe("/art/items/scroll-unknown.png");
+  const before = Object.fromEntries(result.before.map((p) => [`${p.id}:${p.arg}`, p.look]));
+  const after = Object.fromEntries(result.after.map((p) => [`${p.id}:${p.arg}`, p.look]));
+  expect(before["41:0"]).toBe("41:unknown");
+  expect(before["41:19"]).toBe("41:unknown");
+  expect(after["41:0"]).toBe("41:0");
+  expect(after["41:19"]).toBe("41:unknown");
 });
 
-test("floor loot art strips pale card backgrounds without shrinking the sprite plane", async ({ page }) => {
+test("sprite fallback still strips pale cards, and floor loot is sculpted with no card", async ({ page }) => {
   await room(page);
   const isolated = await page.evaluate(async () => {
     const { stripPaleSpriteBackground } = await import("/src/item-art.js");
@@ -267,12 +229,11 @@ test("floor loot art strips pale card backgrounds without shrinking the sprite p
     setItem(10, 8, OSWORD);
     paint();
   });
-  await expect.poll(() => page.evaluate(() =>
-    ularnGraphics.props().filter((p) => p.stripped).length), { timeout: 10000 }).toBe(3);
+  await expect.poll(() => page.evaluate(() => ularnGraphics.props().length)).toBe(3);
   const props = await page.evaluate(() => ularnGraphics.props());
   for (const prop of props) {
-    expect(prop.cornerAlpha).toBe(0);
-    expect(prop.stripped).toBe(true);
+    expect(prop.model).toBe("loot");
+    expect(prop.triangles).toBeGreaterThan(40);
   }
   const cookie = props.find((p) => p.id === 83);
   expect(cookie.tile).toEqual({ x: 8, y: 8 });
@@ -288,7 +249,8 @@ test("zoom and walking request display-synced frames then return to idle", async
   expect(zooming.frameLimit).toBe(60);
   expect(zooming.triangles).toBeLessThan(18000);
   expect(zooming.lights).toBeLessThanOrEqual(6);
-  expect(zooming.environment).toBe(false);
+  // Image-based light shapes creatures and loot; cave floors stay unlit.
+  expect(zooming.environment).toBe(true);
   expect(zooming.bloom).toBe(false);
   expect(zooming.composer).toBe(false);
   await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(before);
@@ -372,7 +334,8 @@ test("balanced walking skips floor rebuilds and wall shadow casting", async ({ p
   expect(stats.floorMaterial).toBe("MeshBasicMaterial");
   expect(stats.wallCastShadow).toBe(false);
   expect(stats.floorReceiveShadow).toBe(false);
-  expect(stats.pixelRatio).toBeLessThanOrEqual(0.75);
+  // Full resolution up to 1.5x; the governor may trim it on slow GPUs.
+  expect(stats.pixelRatio).toBeLessThanOrEqual(1.5);
   expect(stats.shadowAfter).toBe(stats.shadowBefore);
   expect(stats.propGroups).toBe(0);
   expect(stats.lights).toBeLessThanOrEqual(2);
@@ -446,7 +409,9 @@ test("idle and hidden rendering stops and gameplay wakes it without accumulating
   });
   await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(hidden);
   await page.evaluate(() => { setMonster(13, 8, createMonster(GNOME)); paint(); });
-  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().monsterTextures)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => ularnGraphics.creatures().length)).toBe(1);
+  // A living creature breathes between turns at a gentle 30 fps.
+  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().frameLimit)).toBe(30);
   const spawned = await page.evaluate(() => ularnGraphics.metrics().renderedFrames);
   await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(spawned);
   const before = await page.evaluate(() => ularnGraphics.metrics());
@@ -460,7 +425,7 @@ test("idle and hidden rendering stops and gameplay wakes it without accumulating
   await page.waitForTimeout(200);
   const after = await page.evaluate(() => ularnGraphics.metrics());
   expect(after.monsterActors).toBe(1);
-  expect(after.monsterTextures).toBe(before.monsterTextures);
+  expect(after.monsterTextures).toBe(0);
   expect(after.geometries).toBeLessThanOrEqual(before.geometries + 1);
   expect(after.textures).toBeLessThanOrEqual(before.textures);
 });
@@ -512,7 +477,7 @@ test("accepted casts display bounded effects; cancelled and unknown spells do no
   effects.dispose();
 });
 
-test("context recovery releases off-scene sprite resources and full disposal clears the cache", async ({ page }) => {
+test("context recovery reuses cached creature models and full disposal clears the canvas", async ({ page }) => {
   test.setTimeout(90000);
   await room(page);
   const state = await page.evaluate(() => {
@@ -532,12 +497,11 @@ test("context recovery releases off-scene sprite resources and full disposal cle
     window.fixtureState = snapshot;
     window.fixtureWorld = new World(document.querySelector("#fixture"), () => {}, () => {});
     fixtureWorld.update(snapshot);
-    window.spriteDisposals = 0;
-    window.cachedTexture = fixtureWorld.monsters.values().next().value.mesh.userData.artwork.material.map;
-    cachedTexture.addEventListener("dispose", () => spriteDisposals++);
+    const firstMesh = (group) => { let found = null; group.traverse((o) => { if (!found && o.isMesh && o.name !== "contact-shadow") found = o; }); return found; };
+    window.firstMesh = firstMesh;
+    window.cachedGeometry = firstMesh(fixtureWorld.monsters.values().next().value.mesh).geometry;
   }, state);
   await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(1);
-  await expect.poll(() => page.evaluate(() => !!cachedTexture.image?.complete)).toBe(true);
   for (let cycle = 0; cycle < 2; cycle++) {
     await page.evaluate(() => {
       fixtureWorld.update({ ...fixtureState,
@@ -547,7 +511,6 @@ test("context recovery releases off-scene sprite resources and full disposal cle
       contextExtension.loseContext();
     });
     await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().contextLost)).toBe(true);
-    expect(await page.evaluate(() => spriteDisposals)).toBe(cycle + 1);
     await page.evaluate(() => contextExtension.restoreContext());
     await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().contextLost), { timeout: 15000 }).toBe(false);
     const before = await page.evaluate(() => {
@@ -555,13 +518,13 @@ test("context recovery releases off-scene sprite resources and full disposal cle
       return ularnGraphics.metrics().renderedFrames;
     });
     await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().renderedFrames)).toBeGreaterThan(before);
-    expect(await page.evaluate(() => {
-      return fixtureWorld.monsters.values().next().value.mesh.userData.artwork.material.map === cachedTexture;
-    })).toBe(true);
+    // The gnome returns on the very same cached geometry: nothing rebuilt or leaked.
+    expect(await page.evaluate(() =>
+      firstMesh(fixtureWorld.monsters.values().next().value.mesh).geometry === cachedGeometry)).toBe(true);
   }
   expect(await page.evaluate(() => {
     fixtureWorld.dispose();
-    const { monsterTextures, monsterMaterials } = ularnGraphics.metrics();
-    return { monsterTextures, monsterMaterials, canvases: document.querySelectorAll("canvas").length };
-  })).toEqual({ monsterTextures: 0, monsterMaterials: 0, canvases: 0 });
+    return { actors: fixtureWorld.monsters.size, canvases: document.querySelectorAll("canvas").length };
+  })).toEqual({ actors: 0, canvases: 0 });
 });
+
