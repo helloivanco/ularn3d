@@ -59,7 +59,8 @@ export function heroModel(character = "Adventurer") {
   body.add(tunic, look.cloth, { at: [0, hipY - torsoH * 0.08, 0], size: [w * 1.12, torsoH * 1.04, w * 0.84], finish: "cloth" });
   if (look.jerkin) cap(body, look.jerkin, 0, hipY + torsoH * 0.6, 0, w * 2.24, torsoH * 0.82, w * 1.72, { finish: look.jerkin === 0x5a5a5e ? "metal" : "cloth" });
   cyl(body, 0x2e2118, 0, hipY + torsoH * 0.12, 0, w * 0.98, torsoH * 0.12, { finish: "cloth" });
-  box(body, look.trim, 0, hipY + torsoH * 0.12, w * 0.95, w * 0.34, torsoH * 0.11, w * 0.08, { finish: "metal" });
+  // The buckle stands taller than the belt; flush with it, their faces fought.
+  box(body, look.trim, 0, hipY + torsoH * 0.12, w * 0.95, w * 0.34, torsoH * 0.17, w * 0.08, { finish: "metal" });
   // Strap across the chest and a pauldron on the off shoulder.
   if (!look.robe) box(body, 0x3a2818, 0, hipY + torsoH * 0.6, w * 0.82, w * 0.22, torsoH * 1.05, w * 0.06, { rot: [0, 0, 0.75], finish: "cloth" });
   ball(body, look.trim === 0x9aa0a0 ? 0x5a6064 : 0x9aa6aa, -w * 1.0, shoulderY - torsoH * 0.04, 0, w * 0.46, w * 0.3, w * 0.5, { rot: [0, 0, 0.35], finish: "metal" });
@@ -98,8 +99,9 @@ export function heroModel(character = "Adventurer") {
   if (look.ridges) for (let i = 0; i < 4; i++) cap(head, 0x8a5a40, 0, headY + headR * (0.5 + i * 0.12), headR * (0.82 - i * 0.12), headR * 0.5, headR * 0.12, headR * 0.12, { rot: [0, 0, Math.PI / 2] });
   if (look.beard) cone(head, look.beard, 0, headY - headR * 0.75, headR * 0.58, headR * 0.7, headR * (look.stout ? 1.4 : 1.0), { rot: [Math.PI + 0.25, 0, 0], finish: "cloth" });
   // Hair, then headgear by class.
-  if (look.helm) ball(head, look.hair, 0, headY - headR * 0.18, -headR * 0.42, headR * 0.82, headR * 0.6, headR * 0.7, { finish: "cloth" });
-  else if (!look.hood) ball(head, look.hair, 0, headY + headR * 0.2, -headR * 0.14, headR * 1.06, headR * 0.96, headR * 1.04, { finish: "cloth" });
+  // A helm covers the hair (the brows keep its colour): a hair shell under the
+  // helm crossed it at a grazing angle and the two flickered at the nape.
+  if (!look.helm && !look.hood) ball(head, look.hair, 0, headY + headR * 0.2, -headR * 0.14, headR * 1.06, headR * 0.96, headR * 1.04, { finish: "cloth" });
   if (look.helm === "nasal" || look.helm === "horned") {
     const steel = look.helm === "horned" ? 0x8a8f94 : 0xa9b4b8;
     ball(head, steel, 0, headY + headR * 0.28, -0.005, headR * 1.12, headR * 0.86, headR * 1.12, { finish: "metal" });

@@ -204,8 +204,8 @@ function windowDetail(g, x, y, z, w = 0.25, h = 0.33) {
     emissiveIntensity: 1.15,
     roughness: 0.25,
   });
-  box(g, 0x665a40, x, y, z + 0.05, 0.025, h, 0.028);
-  box(g, 0x665a40, x, y, z + 0.05, w, 0.025, 0.028);
+  box(g, 0x665a40, x, y, z + 0.05, 0.025, h - 0.006, 0.028);
+  box(g, 0x665a40, x, y, z + 0.052, w - 0.006, 0.025, 0.026);
   block(
     g,
     "stone",
@@ -220,6 +220,8 @@ function windowDetail(g, x, y, z, w = 0.25, h = 0.33) {
 }
 function roof(g, color, y, w, d, h) {
   for (const side of [-1, 1]) {
+    // One slope runs 6 mm longer at each gable: equal, their end faces lay in
+    // one plane where the slopes cross at the ridge and the shingles flickered.
     const slab = block(
       g,
       "roof",
@@ -229,14 +231,20 @@ function roof(g, color, y, w, d, h) {
       0,
       Math.hypot(w / 2, h),
       0.085,
-      d,
+      side < 0 ? d : d + 0.012,
     );
     slab.rotation.z = -side * Math.atan2(h, w / 2);
   }
-  beam(g, 0x827d68, [0, y + h, -d / 2], [0, y + h, d / 2], 0.055);
-  for (const z of [-d / 2, d / 2]) {
-    beam(g, 0x5c584a, [-w / 2, y, z], [0, y + h, z], 0.05);
-    beam(g, 0x5c584a, [0, y + h, z], [w / 2, y, z], 0.05);
+  // Ridge and barge trims sit proud of the shingles. Centred in the slab's
+  // mid-plane, a trim's top facet lay within a millimetre of the roof surface
+  // and the two flickered against each other along every gable.
+  const lift = 0.06;
+  const len = Math.hypot(w / 2, h);
+  const nx = h / len, ny = w / 2 / len; // outward normal of the right-hand slope
+  beam(g, 0x827d68, [0, y + h + lift + 0.02, -d / 2 - 0.04], [0, y + h + lift + 0.02, d / 2 + 0.04], 0.055);
+  for (const z of [-d / 2 + 0.03, d / 2 - 0.03]) {
+    beam(g, 0x5c584a, [-w / 2 - nx * lift, y + ny * lift, z], [-nx * lift * 0.2, y + h + lift, z], 0.05);
+    beam(g, 0x5c584a, [nx * lift * 0.2, y + h + lift, z], [w / 2 + nx * lift, y + ny * lift, z], 0.05);
   }
 }
 export const LANDMARK_NAMES = {
@@ -259,7 +267,7 @@ export function building(id) {
     for (const side of [-1, 1]) {
       block(g, "stone", 0x818d81, side * 0.65, 0.74, 0, 0.39, 1.4, 0.7);
       block(g, "stone", 0xb3b79e, side * 0.65, 0.17, 0, 0.52, 0.24, 0.85);
-      block(g, "stone", 0xb3b79e, side * 0.65, 1.36, 0, 0.5, 0.16, 0.84);
+      block(g, "stone", 0xb3b79e, side * 0.65, 1.38, 0, 0.5, 0.16, 0.84); // top clears the pillar's
     }
     const arch = new THREE.Mesh(
       geometry(
@@ -270,7 +278,7 @@ export function building(id) {
     );
     arch.position.set(0, 1.34, 0);
     g.add(arch);
-    box(g, 0x061116, 0, 0.73, 0.18, 0.91, 1.46, 0.15);
+    box(g, 0x061116, 0, 0.74, 0.18, 0.91, 1.46, 0.15);
     for (let i = 0; i < 4; i++)
       block(
         g,
@@ -279,7 +287,7 @@ export function building(id) {
         0,
         0.025 + i * 0.065,
         0.88 - i * 0.19,
-        1.02,
+        1.02 - i * 0.014,
         0.12,
         0.22,
       );
@@ -409,7 +417,7 @@ export function itemModel(tile) {
     for (let i = 0; i < 5; i++) {
       const step = box(g, up ? 0xc1cdb1 : 0x9b8e72, 0,
         up ? 0.09 + i * 0.115 : 0.29 - i * 0.057,
-        0.35 - i * 0.15, 0.72, 0.09, 0.16);
+        0.35 - i * 0.15, 0.72 - i * 0.012, 0.09, 0.16);
       step.name = `step-${i}`;
     }
     // Raised handrails lead to the upper landing; a dark well frames the descent.
@@ -500,7 +508,7 @@ export function itemModel(tile) {
     box(g, 0x80643c, 0, 0.22, 0, 0.58, 0.44, 0.39);
     box(g, 0xba9c56, 0, 0.3, 0.21, 0.09, 0.22, 0.03);
     for (const x of [-0.21, 0.21])
-      box(g, 0xc1a464, x, 0.24, 0, 0.05, 0.48, 0.41);
+      box(g, 0xc1a464, x, 0.245, 0, 0.05, 0.48, 0.41); // hoops clear the chest's base
     return g;
   }
   if (id === 42) {
@@ -517,7 +525,7 @@ export function itemModel(tile) {
     const book = id === 43;
     if (book) {
       box(g, 0x7c5750, 0, 0.09, 0, 0.42, 0.16, 0.52);
-      box(g, 0xf0e2bf, 0.02, 0.12, 0, 0.36, 0.1, 0.46);
+      box(g, 0xf0e2bf, 0.03, 0.115, 0, 0.38, 0.095, 0.46);
       letterPlate(g, "B", "#3b2416", "#f3e6c4", 0.02, 0.185, 0, 0.22, 0.28);
     } else {
       box(g, 0xddc998, 0, 0.08, 0, 0.4, 0.05, 0.5);
@@ -599,7 +607,7 @@ export function itemModel(tile) {
         box(g, 0x566b48, x, 0.55, -0.4, 0.08, 0.95, 0.08);
         box(g, 0x566b48, x, 0.55, 0.4, 0.08, 0.95, 0.08);
       }
-      box(g, 0x6a8658, 0, 0.95, 0, 0.88, 0.06, 0.88);
+      box(g, 0x6a8658, 0, 0.95, 0, 0.86, 0.06, 0.86);
       // Twin rising rails unique to the up cab.
       box(g, 0xb2e3b9, -0.2, 0.35, 0, 0.04, 0.4, 0.04);
       box(g, 0xb2e3b9, 0.2, 0.35, 0, 0.04, 0.4, 0.04);
@@ -610,7 +618,7 @@ export function itemModel(tile) {
     } else {
       // Recessed amber shaft with hanging cage and down chevron.
       box(g, 0x1a1612, 0, 0.02, 0, 0.9, 0.04, 0.9);
-      cylinder(g, 0x3a2e22, 0, -0.05, 0, 0.35, 0.18, 8);
+      cylinder(g, 0x3a2e22, 0, -0.044, 0, 0.35, 0.18, 8); // shaft mouth stands just proud of the plate
       box(g, 0x9a7a52, 0, 0.08, 0, 0.55, 0.06, 0.55);
       for (const a of [-0.38, 0.38]) {
         box(g, 0x6a5a42, a, 0.35, a, 0.07, 0.55, 0.07);

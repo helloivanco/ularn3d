@@ -8,7 +8,7 @@ A complete Ularn game with a Three.js presentation, playable on the web or as an
 
 Explore the town of Ularn, visit its landmarks, and prepare for the caves below.
 
-![Town gameplay with the adventurer, cave entrance, character stats, minimap, and expedition journal](docs/screenshots/feedback-town.png)
+![Town gameplay: the adventurer before the cave entrance inside the crenellated town wall, with character stats, minimap, and expedition journal](docs/screenshots/feedback-town.png)
 
 Descend into the dungeon and uncover its passages one turn at a time.
 

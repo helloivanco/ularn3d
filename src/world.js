@@ -14,16 +14,15 @@ import { creatureModel, animateCreature } from "./creatures.js";
 import { lootModel, animateLoot } from "./loot.js";
 import { Impacts } from "./impacts.js";
 import { caveUniforms } from "./cave-shade.js";
+import { Outskirts, lawnDetails, townWallworks } from "./outskirts.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
-import { wallHeight } from "./wall-cut.js";
+import { wallHeight, WALL_FULL } from "./wall-cut.js";
 import {
   box,
   block,
   orb,
-  tree,
   hero,
-  cone,
   building,
   itemModel,
   monsterModel,
@@ -70,6 +69,7 @@ const writeCameraPrefs = (offset) => {
 function destroy(group) {
   group.traverse((o) => {
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    if (o.isInstancedMesh) o.dispose();
     if (o.isSprite) {
       o.material.map?.dispose();
       o.material.dispose();
@@ -493,6 +493,8 @@ export class World {
     this.preview();
     this.invalidate();
     // Read-only graphics metrics make regressions measurable without a gameplay backdoor.
+    // Development builds expose the world for scene inspection tools.
+    if (import.meta.env?.DEV) window.__ularnWorld = this;
     window.ularnGraphics = Object.freeze({
       metrics: () => ({
         quality: this.quality,
@@ -780,7 +782,10 @@ export class World {
     if (this.composer) return;
     const width = this.container.clientWidth || innerWidth;
     const height = this.container.clientHeight || innerHeight;
-    const target = new THREE.WebGLRenderTarget(width, height, { samples: 4, type: THREE.HalfFloatType });
+    // At 1.75x pixels and above the extra resolution already smooths edges;
+    // 4x MSAA on top cost the richer town its frame budget (2x is plenty).
+    const dense = Math.min(devicePixelRatio || 1, 2) >= 1.75;
+    const target = new THREE.WebGLRenderTarget(width, height, { samples: dense ? 2 : 4, type: THREE.HalfFloatType });
     this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     // Half-res + weaker bloom: full-size UnrealBloomPass lags typical GPUs.
@@ -924,28 +929,9 @@ export class World {
     this.composer?.setSize(width, height);
     this.invalidate();
   }
-  mountains(width, height, offsetX = 0, offsetY = 0) {
-    for (let i = 0; i < 18; i++) {
-      const x = noise(i, 62) * (width + 20) - 10 + offsetX,
-        z =
-          (i % 2 ? -22 - noise(i, 63) * 14 : height + 20 + noise(i, 64) * 14) +
-          offsetY;
-      const rock = cone(
-        this.terrain,
-        0x345250,
-        x,
-        1.5,
-        z,
-        4 + noise(i, 65) * 4,
-        7 + noise(i, 66) * 9,
-        5,
-      );
-      rock.rotation.y = noise(i, 67) * 6;
-    }
-  }
   preview() {
-    block(this.terrain, "stone", 0x66756b, 2, -0.35, 0, 21, 0.55, 16);
-    block(this.terrain, "grass", 0x9eaa77, 2, -0.07, 0, 20.9, 0.06, 15.9);
+    // The lawn fills the outskirts' town rectangle exactly (x -8.5…12.5, z -7.5…7.5).
+    block(this.terrain, "grass", 0x9eaa77, 2, -0.07, 0, 21, 0.06, 15);
     for (let x = -8; x < 13; x++)
       for (let y = -7; y < 8; y++)
         if (y === 1 || x === 4)
@@ -974,32 +960,10 @@ export class World {
       b.scale.setScalar(s);
       this.props.add(b);
     }
-    for (let i = 0; i < 100; i++) {
-      const x = noise(i, 9) * 25 - 10,
-        y = noise(i, 10) * 21 - 10;
-      if ((x > 11 || x < -5 || y < -6 || y > 6) && !(x > 6 && y < -5)) {
-        const t = tree(0.65 + noise(i, 15) * 0.65);
-        t.position.set(x, 0, y);
-        this.terrain.add(t);
-      }
-    }
-    for (let i = 0; i < 28; i++) {
-      const x = noise(i, 43) * 24 - 10,
-        z = noise(i, 44) * 19 - 9;
-      if (Math.abs(z) > 6 || x > 11 || x < -7) {
-        const rock = orb(
-          this.terrain,
-          0x6a7c70,
-          x,
-          -0.32,
-          z,
-          0.55 + noise(i, 45),
-        );
-        rock.scale.y = 0.65;
-      }
-    }
-    this.mountains(20, 16, -7, -8);
     batch(this.terrain, { castShadow: false });
+    // The same country as the game's town, lighter for the title and website.
+    this.outskirts = new Outskirts({ x0: -8, y0: -7, x1: 12, y1: 7 }, { trees: 150, reach: 40, rocks: 30, reeds: 0, volcano: false, sectors: 4, clearing: 0.8 });
+    this.terrain.add(this.outskirts.build());
     this.camera.position.set(21, 20, 26);
     this.controls.target.set(-3, 0, 0);
     this.controls.autoRotate = !this.reduced;
@@ -1093,6 +1057,8 @@ export class World {
       this.applyLevelLighting();
       this.floor.material = this.floorSurface("stone", volcano ? 0xa77b62 : 0xc0c8c3);
       this.water.visible = town;
+      this.water.position.y = town ? -0.42 : -0.9;
+      if (!town) this.outskirts = null;
       this.paths = this.townPaths(state.tiles);
       if (!town) {
         const slab = box(
@@ -1110,40 +1076,33 @@ export class World {
         slab.castShadow = false;
         slab.receiveShadow = false;
       } else {
-        block(
-          this.terrain,
-          "stone",
-          0x70806e,
-          (state.width - 1) / 2,
-          -0.39,
-          (state.height - 1) / 2,
-          state.width,
-          0.65,
-          state.height,
+        // The country around the walls: meadow, hills, lake, forest, a road
+        // from the north gate and a volcano on the horizon (outskirts.js).
+        // The wall ring is read from the wall tiles themselves (it stands one
+        // tile outside the engine's town square).
+        const walls = state.tiles.filter((t) => t.wall);
+        const b = walls.length
+          ? {
+              x0: Math.min(...walls.map((t) => t.x)),
+              y0: Math.min(...walls.map((t) => t.y)),
+              x1: Math.max(...walls.map((t) => t.x)),
+              y1: Math.max(...walls.map((t) => t.y)),
+            }
+          : { x0: 0, y0: 0, x1: state.width - 1, y1: state.height - 1 };
+        this.outskirts = new Outskirts(b);
+        this.terrain.add(this.outskirts.build());
+        this.terrain.add(townWallworks(b, WALL_FULL + 0.065).group);
+        // Tufts and wildflowers on open lawn, clear of paths and shop fronts.
+        const stores = state.tiles.filter((t) => t.store);
+        const lawn = state.tiles.filter(
+          (t) =>
+            t.id === 0 &&
+            !t.wall &&
+            t.x > b.x0 && t.x < b.x1 && t.y > b.y0 && t.y < b.y1 && // inside the walls
+            !this.paths.has(`${t.x},${t.y}`) &&
+            !stores.some((s) => Math.abs(s.x - t.x) <= 1 && Math.abs(s.y - t.y) <= 1),
         );
-        for (let i = 0; i < 48; i++) {
-          const x = noise(i, 63) * (state.width + 6) - 3,
-            z =
-              i % 2
-                ? -1.7 - noise(i, 61) * 5
-                : state.height + 0.6 + noise(i, 62) * 5;
-          const t = tree(0.55 + noise(i, 69));
-          t.position.set(x, -0.1, z);
-          this.terrain.add(t);
-        }
-        for (let i = 0; i < 24; i++) {
-          const rock = orb(
-            this.terrain,
-            0x6d7f70,
-            noise(i, 80) * state.width,
-            -0.28,
-            i % 2 ? -0.7 : state.height - 0.3,
-            0.23 + noise(i, 81) * 0.55,
-          );
-          rock.scale.y = 0.7;
-        }
-        this.mountains(state.width, state.height);
-        batch(this.terrain, { castShadow: false });
+        this.terrain.add(lawnDetails(lawn));
       }
     }
     if (this.character !== state.character) {
@@ -1243,7 +1202,10 @@ export class World {
                   : 0xb1c0ba,
           )
           .multiplyScalar(0.82 + noise(t.x, t.y) * 0.23);
-        matrix.makeTranslation(t.x, -0.105, t.y);
+        // Grass sits a hair above the stone so its 1 mm overlap onto a path never
+        // fights the path for the same depth; neighbouring grass tiles
+        // alternate by a hair for the same reason.
+        matrix.makeTranslation(t.x, grass ? ((t.x + t.y) % 2 ? -0.099 : -0.102) : -0.105, t.y);
         const floor = grass ? this.grassFloor : this.floor,
           index = grass ? grassIndex++ : floorIndex++;
         floor.setMatrixAt(index, matrix);
@@ -1530,8 +1492,10 @@ export class World {
         this.scratchScale,
       );
       this.walls.setMatrixAt(i, this.scratchMatrix);
+      // Caps meet edge to edge: 1.015 wide on a 1.0 grid, neighbours overlapped
+      // in the same plane with different texture offsets and shimmered.
       this.scratchPosition.y = h + 0.025;
-      this.scratchScale.set(1.015, 0.08, 1.015);
+      this.scratchScale.set(1, 0.08, 1);
       this.scratchMatrix.compose(
         this.scratchPosition,
         this.identityQ,
@@ -1741,6 +1705,7 @@ export class World {
       }
     }
     for (const loot of this.lootProps) animateLoot(loot, this.tick, this.reduced);
+    if (this.outskirts && !this.reduced) this.outskirts.animate(this.tick);
     if (this.wallCells.length) this.updateWalls();
     // The lantern pool follows the hero; town is never darkened.
     caveUniforms.uCaveCenter.value.set(this.player.position.x, this.player.position.z);

@@ -4,6 +4,16 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.13.0 — A town in its country
+
+- No more flickering on the buildings: roof trims, gable ends, window bars, wall caps, the cave mouth's pillars and steps, and the seams where grass meets the paths each sat exactly on another surface and fought it as the camera moved; every one now stands clear
+- The same fix for the hero's helmet and belt buckle, the buckles, hat bands and helmets of creatures, the glowing blades, the treasure chest, the book, the elevators and the stairs
+- The town no longer floats on an endless field of giant stone tiles in a lake: it stands in a rolling meadow that rises into wooded hills and a mountain ridge, with a lake in a hollow, a road from the north gate, boulders, reeds and, on the far horizon, a smoking volcano
+- The town wall has battlements, round corner towers with slate roofs and a gated north entrance
+- The lawn has tufts of long grass and patches of wildflowers
+- The title screen and the website's 3D town use the same country
+- All of it keeps 60 frames a second: the forest and meadow are drawn in pieces the camera can skip, and on high-density screens Cinematic smooths edges with the extra resolution instead of heavier anti-aliasing
+
 ## 1.12.0 — A soundtrack for the caves
 
 - An orchestral soundtrack, synthesized live in the game, so it works offline and adds nothing to the download: strings, a wordless choir, harp, celesta, flute, English horn, horns, timpani and taiko in a hall reverb
