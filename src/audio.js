@@ -215,15 +215,19 @@ export class GameAudio {
       /* Audio support is optional; gameplay continues normally. */
     }
   }
-  suspend() {
-    // Stop pending sounds before freezing the audio clock. Otherwise a full
-    // voice pool cannot drain while suspended, or old attacks replay on resume.
+  /* Silence effects that are still sounding (the music has its own voices). */
+  stopVoices() {
     for (const source of this.voices) {
       try {
         source.stop();
       } catch {}
       source.onended?.();
     }
+  }
+  suspend() {
+    // Stop pending sounds before freezing the audio clock. Otherwise a full
+    // voice pool cannot drain while suspended, or old attacks replay on resume.
+    this.stopVoices();
     if (this.context?.state === "running")
       return this.context.suspend().catch(() => {});
   }

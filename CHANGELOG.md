@@ -4,6 +4,15 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.12.0 — A soundtrack for the caves
+
+- An orchestral soundtrack, synthesized live in the game, so it works offline and adds nothing to the download: strings, a wordless choir, harp, celesta, flute, English horn, horns, timpani and taiko in a hall reverb
+- The town has a wistful pastoral waltz; the caves have slow, mysterious music that grows slower and darker with depth; the volcano has driving strings, war drums and horn calls
+- When a creature comes near, a tension layer of trembling strings and a heartbeat rises, and fades when it's gone
+- Shops and panels lower the music while they're open, and an expedition's end plays a short lament
+- Music has its own on/off button in the top bar, separate from sound effects; both choices are remembered, and the menu has a music volume slider
+- Moving the mouse over the home page's 3D town no longer throws errors
+
 ## 1.11.0 — Into the dark
 
 - The caves are darker: your lantern lights a warm pool around you and the tunnels fall away into cold gloom. Explored stone never goes fully black, and creatures at the edge of the light stay readable as dark shapes, some with eyes that glow

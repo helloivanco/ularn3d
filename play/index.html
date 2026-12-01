@@ -92,6 +92,15 @@
           >
             <span data-icon="soundOff"></span
             ><span class="button-label">Sound off</span></button
+          ><button
+            id="music"
+            class="icon-button"
+            aria-label="Enable music"
+            aria-pressed="false"
+            title="Enable music"
+          >
+            <span data-icon="musicOff"></span
+            ><span class="button-label">Music off</span></button
           ><button id="guide" class="icon-button" aria-label="How to play">
             <span data-icon="book"></span
             ><span class="button-label">Field guide</span></button
@@ -443,6 +452,10 @@
             <option value="cinematic">Cinematic · bloom & detail</option>
             <option value="balanced">Balanced · lighter rendering</option>
           </select>
+        </label>
+        <label class="quality-setting music-setting" for="music-volume"
+          >Music volume
+          <input id="music-volume" type="range" min="0" max="100" step="5" value="70" />
         </label>
         <p id="pause-status" role="status"></p>
       </dialog>

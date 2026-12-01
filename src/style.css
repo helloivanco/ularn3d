@@ -1390,6 +1390,11 @@ kbd {
   width: 100%;
   padding: 12px;
 }
+.music-setting input[type="range"] {
+  width: 100%;
+  accent-color: #ccb17b;
+  cursor: pointer;
+}
 #interaction.in-modal {
   position: static;
   transform: none;

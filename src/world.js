@@ -413,13 +413,13 @@ export class World {
       const tile = this.pick(e);
       this.marker.visible = !!tile;
       if (tile) this.marker.position.set(tile.x, 0, tile.y);
-      this.onHover(tile, e);
+      this.onHover?.(tile, e); // the home-page preview has no hover handler
     });
     listen(canvas, "pointerup", (e) => {
       const p = this.pointers.get(e.pointerId);
       if (p && !p.moved && !this.gesture && performance.now() - p.time < 700) {
         const t = this.pick(e);
-        if (t) this.onTile(t);
+        if (t) this.onTile?.(t);
       }
       this.pointers.delete(e.pointerId);
       if (!this.pointers.size) this.gesture = false;
@@ -430,7 +430,7 @@ export class World {
     });
     listen(canvas, "pointerleave", () => {
       this.marker.visible = false;
-      this.onHover(null);
+      this.onHover?.(null);
       this.invalidate();
     });
     listen(canvas, "webglcontextlost", (e) => {
