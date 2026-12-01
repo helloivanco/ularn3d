@@ -337,6 +337,7 @@ function update() {
     ? "EXPEDITION ENDED"
     : "ULARN";
   $("new-after-death").hidden = !state.over;
+  $("return-to-game").hidden = state.over;
   const hasActions =
     $("ACTIONS").children.length > 0 || $("KEYBOARD").children.length > 0;
   $("interaction").hidden =
@@ -611,10 +612,29 @@ function command(key, shift = false) {
   engine.key(key, shift);
   if (before !== `${state.level}:${state.x},${state.y}`) sound("step");
 }
+/* After death there is no game to return to: Escape starts a new expedition. */
+function newExpedition() {
+  location.reload();
+}
+/*
+ * Escape buttons. The panel's Esc ✕ and "Return to game" close the whole
+ * panel in one click; the action tray's Esc cancels just the current prompt.
+ */
+function escapeFrom(button) {
+  stopTravel();
+  if (!state || graphicsLost) return;
+  if (state.over) return newExpedition();
+  if (button.dataset.close === "panel") engine.closePanel();
+  else command("escape");
+}
 document
   .querySelectorAll("[data-key]")
   .forEach((button) =>
-    button.addEventListener("click", () => command(button.dataset.key)),
+    button.addEventListener("click", () =>
+      button.dataset.key === "escape"
+        ? escapeFrom(button)
+        : command(button.dataset.key),
+    ),
   );
 const keyMap = {
   ArrowUp: "up",
@@ -650,6 +670,11 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "F2" || event.key === "F3") {
     event.preventDefault();
     if (!event.repeat) event.key === "F2" ? toggleAutoLoot() : toggleInventoryPin();
+    return;
+  }
+  if (event.key === "Escape" && state.over) {
+    event.preventDefault();
+    newExpedition();
     return;
   }
   if (event.key === "Escape" && state.maze && !state.prompt && !state.over) {
@@ -867,7 +892,7 @@ $("original-help").addEventListener("click", () => {
   $("pause-dialog").close();
   command("?");
 });
-$("new-after-death").addEventListener("click", () => location.reload());
+$("new-after-death").addEventListener("click", newExpedition);
 $("rotate-left").addEventListener("click", () => world.rotate(-1));
 $("rotate-right").addEventListener("click", () => world.rotate(1));
 $("camera-reset").addEventListener("click", () => world.reset());

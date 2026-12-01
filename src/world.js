@@ -13,6 +13,7 @@ import { CombatEffects } from "./combat-effects.js";
 import { creatureModel, animateCreature } from "./creatures.js";
 import { lootModel, animateLoot } from "./loot.js";
 import { Impacts } from "./impacts.js";
+import { caveUniforms } from "./cave-shade.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import { wallHeight } from "./wall-cut.js";
@@ -529,6 +530,7 @@ export class World {
           this.camera.position.z - this.controls.target.z,
         ],
         fogDensity: this.scene.fog?.density ?? 0,
+        caveShade: caveUniforms.uCaveAmount.value,
         sunVisible: !!(this.sun.visible && this.sun.intensity > 0),
         fillVisible: !!(this.fill.visible && this.fill.intensity > 0),
         pointLights: this.torchLights.filter((l) => l.visible && l.intensity > 0).length +
@@ -807,7 +809,8 @@ export class World {
       this.fill.visible = true;
       if (this.scene.fog) this.scene.fog.density = 0.02;
     } else {
-      /* Constant dungeon light: ambient only, no directional/point, no fog dimming. */
+      /* Dungeon light: ambient only, no directional/point lights or fog. The
+       * hero's lantern pool (cave-shade.js) darkens the cave with distance. */
       this.ambient.intensity = cinematic ? 1.85 : 1.7;
       this.sun.intensity = 0;
       this.fill.intensity = 0;
@@ -851,8 +854,8 @@ export class World {
     this.torchBudget = 0;
     this.disablePointLights();
     // Image-based light gives sculpted creatures, the hero and loot their form
-    // and sheen. It is the same everywhere and at every zoom, so caves stay
-    // evenly lit; cave floors and walls are unlit and ignore it.
+    // and sheen. It is the same everywhere and at every zoom; cave floors and
+    // walls are unlit and ignore it.
     if (!this.environment) this.buildEnvironment();
     this.scene.environment = this.environment.texture;
     this.applyEnvironmentLevel();
@@ -1083,9 +1086,10 @@ export class World {
       const town = state.level === 0,
         volcano = state.level > 15;
       this.scene.background.set(
-        town ? 0x112c32 : volcano ? 0x261b1a : 0x0b1821,
+        town ? 0x112c32 : volcano ? 0x120909 : 0x03070a,
       );
       this.scene.fog.color.copy(this.scene.background);
+      caveUniforms.uCaveAmount.value = town ? 0 : 1;
       this.applyLevelLighting();
       this.floor.material = this.floorSurface("stone", volcano ? 0xa77b62 : 0xc0c8c3);
       this.water.visible = town;
@@ -1093,7 +1097,7 @@ export class World {
       if (!town) {
         const slab = box(
           this.terrain,
-          volcano ? 0x22191a : 0x101d24,
+          volcano ? 0x160e0d : 0x070d11,
           (state.width - 1) / 2,
           -0.4,
           (state.height - 1) / 2,
@@ -1738,6 +1742,9 @@ export class World {
     }
     for (const loot of this.lootProps) animateLoot(loot, this.tick, this.reduced);
     if (this.wallCells.length) this.updateWalls();
+    // The lantern pool follows the hero; town is never darkened.
+    caveUniforms.uCaveCenter.value.set(this.player.position.x, this.player.position.z);
+    caveUniforms.uCaveAmount.value = this.state && this.state.level !== 0 ? 1 : 0;
     if (this.quality === "cinematic" && this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
     this.renderedFrames++;

@@ -4,6 +4,15 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.11.0 — Into the dark
+
+- The caves are darker: your lantern lights a warm pool around you and the tunnels fall away into cold gloom. Explored stone never goes fully black, and creatures at the edge of the light stay readable as dark shapes, some with eyes that glow
+- The gloom is the same at every zoom and on every graphics setting, and the town stays in daylight
+- The Esc ✕ on a shop or panel closes it in one click, even from an amount prompt; the action tray's Esc still steps back one prompt at a time
+- After an expedition ends, Esc (key or button) starts a new one instead of doing nothing, and the misleading Return to game button is hidden
+- The scoreboard no longer says the global scoreboard is unavailable; scores stay on this device
+- Pressing Esc while paying taxes returns to the counter right away; the tax office no longer pops back open after you have left
+
 ## 1.10.0 — Every creature in three dimensions
 
 - All 67 creatures are sculpted 3D models with their own shape, colors and idle life: the lemming is a plump hamster, dragons spread their wings, snakes coil, demons smolder

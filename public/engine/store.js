@@ -1139,6 +1139,13 @@ function parse_lrs(key) {
 
 
 function parse_lrs_pay(amount) {
+  // Escape cancels the payment and returns to the office at once, like the
+  // bank. Treating it as an amount scheduled a late re-open that could pull
+  // the player back into the office after they had left.
+  if (amount == ESC) {
+    olrs();
+    return 1;
+  }
   amount = Number(amount);
 
   if (amount > player.GOLD) {

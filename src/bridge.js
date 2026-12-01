@@ -498,6 +498,26 @@ window.ularn = {
     if (!initialized3D) return;
     mousetrap({ shift, preventDefault() {} }, key);
   },
+  /*
+   * The panel's Esc ✕ closes the whole panel in one click, as a player
+   * pressing Escape until the map returns would: an amount prompt inside the
+   * bank backs out to the bank, then out of the bank. Classic Escape handling
+   * runs synchronously, so each press settles before the next. A timed shop
+   * message (napping with a pending timeout) is skipped by the next key, as
+   * mainloop does; any other nap ignores keys, so stop there.
+   */
+  closePanel() {
+    if (!initialized3D || GAMEOVER) return false;
+    for (
+      let presses = 0;
+      presses < 6 &&
+      (!mazeMode || blocking_callback) &&
+      (!napping || GLOBAL_TIMEOUT);
+      presses++
+    )
+      mousetrap({ shift: false, preventDefault() {} }, "escape");
+    return mazeMode && !blocking_callback;
+  },
   openToward(direction) {
     this.key("o");
     // A confused hero or a chest underfoot can resolve Open without asking for

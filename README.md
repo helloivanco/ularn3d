@@ -12,7 +12,7 @@ Explore the town of Ularn, visit its landmarks, and prepare for the caves below.
 
 Descend into the dungeon and uncover its passages one turn at a time.
 
-![Dungeon gameplay showing the adventurer exploring stone passages with the minimap and action controls](docs/screenshots/feedback-dungeon.png)
+![Dungeon gameplay: the adventurer's lantern lights a cave room with an orc, a gnome and a lemming while the passages beyond fall into darkness, with the minimap and action controls](docs/screenshots/feedback-dungeon.png)
 
 ## Windows desktop
 

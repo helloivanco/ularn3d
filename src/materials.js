@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { shadeInCaves, programKeyOf } from "./cave-shade.js";
 
 const maps = new Map();
 const materials = new Map();
@@ -195,7 +196,7 @@ export function mat(color, extra = {}) {
   if (!materials.has(key))
     materials.set(
       key,
-      new THREE.MeshStandardMaterial({ color, roughness: 0.78, ...extra }),
+      shadeInCaves(new THREE.MeshStandardMaterial({ color, roughness: 0.78, ...extra })),
     );
   return materials.get(key);
 }
@@ -210,10 +211,11 @@ export function matLambert(color, extra = {}) {
     )
     .join("|")}`;
   if (!materials.has(key))
-    materials.set(key, new THREE.MeshLambertMaterial({ color, ...extra }));
+    materials.set(key, shadeInCaves(new THREE.MeshLambertMaterial({ color, ...extra })));
   return materials.get(key);
 }
-/* Unlit dungeon terrain: constant brightness regardless of lights or zoom. */
+/* Unlit dungeon terrain: no lights, no fog. Caves darken it by distance from
+ * the hero (cave-shade.js), the same at every zoom. */
 export function matBasic(color, extra = {}) {
   const key = `B|${color?.isColor ? color.getHex() : color}|${Object.entries(
     extra,
@@ -223,7 +225,7 @@ export function matBasic(color, extra = {}) {
     )
     .join("|")}`;
   if (!materials.has(key))
-    materials.set(key, new THREE.MeshBasicMaterial({ color, ...extra }));
+    materials.set(key, shadeInCaves(new THREE.MeshBasicMaterial({ color, ...extra })));
   return materials.get(key);
 }
 export function surface(kind, color, extra = {}) {
@@ -250,7 +252,10 @@ export function surfaceBasic(kind, color, extra = {}) {
 export function worldMapped(material, scale = 0.45) {
   if (material.userData.worldMapped) return material;
   material.userData.worldMapped = true;
-  material.onBeforeCompile = (shader) => {
+  const previous = material.onBeforeCompile;
+  const previousKey = programKeyOf(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
     shader.vertexShader = shader.vertexShader.replace(
       "#include <uv_vertex>",
       `#include <uv_vertex>
@@ -267,6 +272,7 @@ export function worldMapped(material, scale = 0.45) {
       #endif`,
     );
   };
-  material.customProgramCacheKey = () => `world-mapped-${scale}`;
+  material.customProgramCacheKey = () => `${previousKey()}|world-mapped-${scale}`;
+  material.needsUpdate = true;
   return material;
 }
