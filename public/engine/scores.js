@@ -289,7 +289,7 @@ function showScores(newScore, local, showWinners, showLosers, offset) {
   if (!GAMEOVER) clear();
 
   if (local) {
-    lprcat(`                    <b>${GAMENAME} Scoreboard</b> (Global scoreboard not available)\n\n`);
+    lprcat(`                              <b>${GAMENAME} Scoreboard</b>\n\n`);
     winners = localStorageGetObject('winners', []).sort(sortScore);
     losers = localStorageGetObject('losers', []).sort(sortScore);
   } else {
@@ -335,7 +335,7 @@ function showScores(newScore, local, showWinners, showLosers, offset) {
     bound_exitscores = exitscores.bind(null, newScore, local);
     setCharCallback(bound_exitscores);
   } else {
-    lprcat(`                 ----  Reload your browser to play again  ----`);
+    lprcat(`             ----  Press <b>escape</b> to start a new expedition  ----`);
   }
   blt();
 }

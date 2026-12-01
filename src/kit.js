@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { shadeInCaves, CAVE_SHADE } from "./cave-shade.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /*
@@ -8,7 +9,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
  * Parts that share a finish (skin, metal, glowing eyes, glass) are merged into
  * one mesh, so a creature costs a handful of draw calls and every model uses
  * the same few shader programs. Shading is baked into the colors (darker toward
- * the feet, lighter on top), so models keep their form in the evenly lit caves.
+ * the feet, lighter on top), so models keep their form without lights.
  */
 
 const prims = new Map();
@@ -98,6 +99,11 @@ export const FINISH = {
   membrane: rimShader(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), 0.6, [1.0, 0.75, 0.6]),
 };
 for (const material of Object.values(FINISH)) material.userData.shared = true;
+// Caves fall into gloom away from the hero; figures keep more light than the
+// stone so a creature at the edge of the lantern still reads. Glowing eyes,
+// lanterns and ghosts stay bright in the dark.
+for (const [name, material] of Object.entries(FINISH))
+  if (name !== "glow" && name !== "ghost") shadeInCaves(material, CAVE_SHADE.figure);
 export const ORDER = ["skin", "cloth", "metal", "gloss", "crystal", "membrane", "glow", "glass", "ghost"];
 
 const color = new THREE.Color();

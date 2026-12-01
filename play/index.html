@@ -328,7 +328,7 @@
         <div class="terminal-card panel">
           <div class="panel-heading">
             <span id="engine-title">ULARN</span
-            ><button data-key="escape" aria-label="Close game panel">
+            ><button data-key="escape" data-close="panel" aria-label="Close game panel">
               Esc <span data-icon="close"></span>
             </button>
           </div>
@@ -336,7 +336,7 @@
           <div class="terminal-footer">
             <button data-key="space">Continue / next page</button
             ><button data-key="return">Enter ↵</button
-            ><button data-key="escape">Return to game</button
+            ><button id="return-to-game" data-key="escape" data-close="panel">Return to game</button
             ><button id="new-after-death" hidden>
               New expedition <span data-icon="northeast"></span>
             </button>

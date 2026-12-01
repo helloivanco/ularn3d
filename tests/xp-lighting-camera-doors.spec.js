@@ -52,7 +52,7 @@ test("corridor doors orient to block travel along the hall", async ({ page }) =>
   expect(facings.ewFacing).toBeCloseTo(Math.PI / 2, 5);
 });
 
-test("dungeon lighting is constant: unlit floors, no fog, no point lights", async ({ page }) => {
+test("dungeon lighting: unlit floors, no fog or point lights, lantern gloom in caves only", async ({ page }) => {
   const lit = await page.evaluate(() => {
     newcavelevel(1);
     player.x = 10;
@@ -77,6 +77,15 @@ test("dungeon lighting is constant: unlit floors, no fog, no point lights", asyn
   expect(lit.sun).toBe(0);
   expect(lit.sunVisible).toBe(false);
   expect(lit.ambient).toBeGreaterThanOrEqual(1.4);
+  // The hero's lantern pool darkens the cave around it; town is never dimmed.
+  expect(lit.caveShade).toBe(1);
+  const town = await page.evaluate(async () => {
+    newcavelevel(0);
+    paint();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return ularnGraphics.metrics().caveShade;
+  });
+  expect(town).toBe(0);
 });
 
 test("camera starts north; zoom prefs survive beginExpeditionCamera", async ({ page }) => {
