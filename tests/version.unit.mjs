@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { APP_VERSION, CHECKSUM_RELEASE_URL, DOWNLOAD_FILENAME, DOWNLOAD_RELEASE_URL, VERSIONED_DOWNLOAD_FILENAME } from "../scripts/app-version.mjs";
-import { expandSiteComponents } from "../scripts/site-components.mjs";
+import { APP_VERSION, CHECKSUM_RELEASE_URL, DOWNLOAD_FILENAME, DOWNLOAD_RELEASE_URL } from "../scripts/app-version.mjs";
 import {
   checkReleaseBump,
   checkStampedVersion,
@@ -17,7 +16,6 @@ test("product versions agree while download links follow the last completed Wind
   const version = checkStampedVersion();
   assert.equal(version, APP_VERSION);
   assert.equal(DOWNLOAD_FILENAME, `Ularn-${version}.windows.exe`);
-  assert.equal(VERSIONED_DOWNLOAD_FILENAME, `Ularn-${version}.windows.exe`);
   assert.equal(DOWNLOAD_RELEASE_URL, "/api/windows-download");
   assert.equal(CHECKSUM_RELEASE_URL, "/api/windows-download?file=checksum");
   assert.notEqual(version, "1.0.0");
@@ -36,11 +34,9 @@ test("product versions agree while download links follow the last completed Wind
   assert.notEqual(version, "1.3.10");
 });
 
-const readStampedPage = (file) => expandSiteComponents(readFileSync(file, "utf8"));
-
 test("play page and field guide stamp version from package.json placeholders", () => {
   for (const file of htmlSources) {
-    const html = readStampedPage(file);
+    const html = readFileSync(file, "utf8");
     assert.match(html, /__APP_VERSION__/);
     // Changelog entries intentionally name past and current versions; stamped surfaces still use placeholders.
     if (file !== "public/changelog/index.html") {
@@ -48,20 +44,19 @@ test("play page and field guide stamp version from package.json placeholders", (
     }
     assert.doesNotMatch(html, /Ularn-1\.\d+\.\d+\.windows\.exe/);
   }
-  for (const file of downloadSources) assert.doesNotMatch(readStampedPage(file), /download="[^"]+"/);
-  const home = readStampedPage("index.html");
+  // The release asset names itself, so a link never claims a version the
+  // last completed Windows build may not have yet.
+  for (const file of downloadSources) assert.doesNotMatch(readFileSync(file, "utf8"), /download="[^"]+"/);
+  const home = readFileSync("index.html", "utf8");
   assert.match(home, /"softwareVersion": "__APP_VERSION__"/);
   assert.match(home, /class="footer-version"[^>]*>\s*<a href="\/changelog\/"[^>]*>v__APP_VERSION__/);
   assert.match(home, /href="\/changelog\/"/);
-  const play = readStampedPage("play/index.html");
+  const play = readFileSync("play/index.html", "utf8");
   assert.match(play, /"softwareVersion": "__APP_VERSION__"/);
-  assert.match(play, /Portable · 64-bit · Offline play/);
-  assert.match(play, /href="\/about\/#verify-download"/);
-  assert.doesNotMatch(play, /class="site-version"/);
-  assert.doesNotMatch(play, /Time moves only when you do/);
+  assert.match(play, /class="site-version"[^>]*>v__APP_VERSION__/);
   assert.match(play, /href="\/changelog\/"/);
   assert.match(play, /href="https:\/\/github\.com\/helloivanco\/ularn3d"/);
-  const about = readStampedPage("public/about/index.html");
+  const about = readFileSync("public/about/index.html", "utf8");
   assert.match(about, /class="footer-version"[^>]*>\s*<a href="\/changelog\/"[^>]*>v__APP_VERSION__/);
   assert.match(about, /id="history"/);
   assert.match(about, /Noah Morgan/);
@@ -71,11 +66,8 @@ test("play page and field guide stamp version from package.json placeholders", (
   assert.doesNotMatch(home, /href="\/credits\/?"/);
   assert.doesNotMatch(play, /href="\/credits\/?"/);
   assert.match(home, /href="\/about\/#history"/);
-  assert.doesNotMatch(play, /href="\/about\/#history"/);
-  assert.match(play, /id="about-game"/);
-  assert.match(play, /id="whats-new"/);
-  assert.match(play, />GitHub</);
-  const changelog = readStampedPage("public/changelog/index.html");
+  assert.match(play, /href="\/about\/#history"/);
+  const changelog = readFileSync("public/changelog/index.html", "utf8");
   assert.match(changelog, /class="changelog-list"/);
   assert.match(changelog, /href="https:\/\/github\.com\/helloivanco\/ularn3d\/releases"/);
   assert.match(changelog, /href="https:\/\/github\.com\/helloivanco\/ularn3d"/);

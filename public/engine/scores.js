@@ -20,7 +20,6 @@ let LocalScore = function () {
   this.hardlev = getDifficulty(); /* the level of difficulty player played at */
   this.score = player ? (player.GOLD + player.BANKACCOUNT + winBonus) : 0; /* the score of the player */
   this.timeused = Math.floor(gtime / 100); /* the time used in mobuls to win the game */
-  this.moves = player ? player.MOVESMADE : 0;
   this.what = getWhyDead(lastmonst); /* the number of the monster that killed player */
   this.level = LEVELNAMES[level]; /* the level player was on when he died */
   this.playerID = playerID; /* nothing nefarious, just a simple way to differentiate players in the game database */
@@ -190,10 +189,6 @@ function sortScore(a, b) {
 let winners = [];
 let losers = [];
 let scoreIndex = 0;
-let scoreboardActive = false;
-let scoreboardLocal = true;
-let scoreboardRequest = 0;
-let scoreDetailsRequest = 0;
 
 
 const MAX_SCORES_PER_PAGE = 18;
@@ -203,36 +198,25 @@ const MIN_TIME_PLAYED = 50;
 
 let A, R, O; // saved state for exiting scoreboard
 
-function loadScores(newScore, showWinners, showLosers, local = false) {
+function loadScores(newScore, showWinners, showLosers) {
 
   A = amiga_mode;
   R = getPref('retro_mode');
   O = getPref('original_objects');
-  scoreboardActive = true;
-  scoreboardLocal = local;
-  scoreIndex = 0;
-  winners = [];
-  losers = [];
-  ++scoreboardRequest;
-  bound_exitscores = exitscores.bind(null, newScore, local);
-  setCharCallback(GAMEOVER ? dead : bound_exitscores);
   mazeMode = false;
   amiga_mode = false;
-  if (GAMEOVER) detachDisplay();
   clear();
-  alternativeDisplay = ' ';
   lprcat(`Loading Scoreboard...\n`);
-  setDiv('STATS', 'Loading global records…');
-  blt();
-  if (local) showLocalScoreBoard(newScore, showWinners, showLosers, 0, 'Local expedition records on this device.');
-  else dbQueryHighScores(newScore, showWinners, showLosers);
+
+  if (GAMEOVER) detachDisplay(); // stop using 80x24 grid, this is a pretty weird hack
+
+  dbQueryHighScores(newScore, showWinners, showLosers);
 
 }
 
 
 
 async function dbQueryHighScores(newScore, showWinners, showLosers) {
-  const request = scoreboardRequest;
 
   // use this to keep local players off the scoreboard
   // if (!navigator.onLine || isLocal() || isFile()) {
@@ -245,19 +229,16 @@ async function dbQueryHighScores(newScore, showWinners, showLosers) {
 
   try {
     const cfhighscores = await getHighscores();
-    if (!scoreboardActive || request !== scoreboardRequest) return;
     if (cfhighscores) {
       winners = cfhighscores.winners;
       if (winners) console.log(`loaded winners: ${winners.length}`);
       losers = cfhighscores.visitors;
       if (losers) console.log(`loaded losers: ${losers.length}`);
-      setDiv('STATS', 'Global scores shared by players of this edition. Finished expeditions sync when online.');
       showScores(newScore, false, showWinners, showLosers, 0);
     } else {
       throw new Error('Error loading highscores');
     }
   } catch (error) {
-    if (!scoreboardActive || request !== scoreboardRequest) return;
     console.error('Failed to get highscores from Cloudflare:', error);
     const msg = `Error loading global scoreboard, showing local scoreboard`;
     showLocalScoreBoard(newScore, showWinners, showLosers, 0, msg);
@@ -267,8 +248,8 @@ async function dbQueryHighScores(newScore, showWinners, showLosers) {
 
 
 function showLocalScoreBoard(newScore, showWinners, showLosers, offset, message) {
-  setDiv(`STATS`, message);
   showScores(newScore, true, showWinners, showLosers, offset);
+  setDiv(`STATS`, message);
 }
 
 
@@ -282,10 +263,6 @@ const VISITOR_HEADER_ULARN = `     <b>Score  Diff  Visitor                   Cla
 let bound_exitscores; // for button callback comparison
 function exitscores(newScore, local, key) {
   if (key == ESC || key == ENTER) {
-    scoreboardActive = false;
-    alternativeDisplay = undefined;
-    ++scoreboardRequest;
-    ++scoreDetailsRequest;
     scoreIndex = 0;
     setMode(A, R, O);
     nomove = NOMOVE;
@@ -304,40 +281,45 @@ function exitscores(newScore, local, key) {
 }
 
 function showScores(newScore, local, showWinners, showLosers, offset) {
-  scoreboardLocal = local;
   mazeMode = false;
 
   const gotwLabel = GOTW ? ` Weekly ` : ` `;
-  const movesLabel = ``;
+  const movesLabel = GOTW ? ` ` : ` (Games > ${MIN_TIME_PLAYED} mobuls)`;
 
   if (!GAMEOVER) clear();
-  // Keep score rows outside the 80-column grid until the board closes.
-  alternativeDisplay = ' ';
 
   if (local) {
-    lprcat(`                    <b>${GAMENAME} Local Scoreboard</b>\n\n`);
+    lprcat(`                    <b>${GAMENAME} Scoreboard</b> (Global scoreboard not available)\n\n`);
     winners = localStorageGetObject('winners', []).sort(sortScore);
     losers = localStorageGetObject('losers', []).sort(sortScore);
   } else {
     if (showWinners && !showLosers)
-      lprcat(`                  <b>${GAMENAME}${gotwLabel}Global Winners Scoreboard</b>\n\n`);
+      lprcat(`                  <b>${GAMENAME}${gotwLabel}Winners Scoreboard</b>\n\n`);
     else if (showLosers && !showWinners)
-      lprcat(`          <b>${GAMENAME}${gotwLabel}Global Visitors Scoreboard</b>${movesLabel}\n\n`);
+      lprcat(`                  <b>${GAMENAME}${gotwLabel}Visitors Scoreboard</b>${movesLabel}\n\n`);
     else
-      lprcat(`             <b>${GAMENAME}${gotwLabel}Global Scoreboard</b>\n\n`);
+      lprcat(`                  <b>${GAMENAME}${gotwLabel}Scoreboard</b>${movesLabel}\n\n`);
   }
 
   if (GAMEOVER) {
-    printScore(newScore, true, true);
+    lprc(`<b>This game</b> (Click score for more info)`);
+    lprc(`<hr>`);
+    if (newScore.winner) {
+      lprcat(ULARN ? WINNER_HEADER_ULARN : WINNER_HEADER_LARN);
+    } else {
+      lprcat(ULARN ? VISITOR_HEADER_ULARN : VISITOR_HEADER_LARN);
+    }
     lprc(`\n`);
+    printScore(newScore);
+    lprc(`<hr>\n`);
   }
 
   if (winners.length != 0 || losers.length != 0) {
-    if (showWinners && (winners.length || !showLosers)) {
+    if (showWinners) {
       printScoreBoard(winners, ULARN ? WINNER_HEADER_ULARN : WINNER_HEADER_LARN, offset);
       lprc(`\n`);
     }
-    if (showLosers && (GAMEOVER || !showWinners || !winners.length)) {
+    if (showLosers) {
       printScoreBoard(losers, ULARN ? VISITOR_HEADER_ULARN : VISITOR_HEADER_LARN, offset);
     }
   } else {
@@ -353,43 +335,14 @@ function showScores(newScore, local, showWinners, showLosers, offset) {
     bound_exitscores = exitscores.bind(null, newScore, local);
     setCharCallback(bound_exitscores);
   } else {
-    lprcat(`                 ----  Start a new expedition to play again  ----`);
+    lprcat(`                 ----  Reload your browser to play again  ----`);
   }
   blt();
 }
 
 
 
-function escapeScoreText(value) {
-  return String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char]);
-}
-
-function formatScoreFate(value) {
-  const fate = String(value ?? '');
-  let html = '';
-  let end = 0;
-  // Older and current records contain the engine's creature-color markup.
-  // Recognize only a font with one literal color; all other input stays text.
-  const fonts = /<font\s+color=(['"])([a-z]+|#[\da-f]{3}|#[\da-f]{6})\1>([^<>]*)<\/font>/gi;
-  for (const match of fate.matchAll(fonts)) {
-    html += escapeScoreText(fate.slice(end, match.index));
-    html += `<span style="color:${match[2]}">${escapeScoreText(match[3])}</span>`;
-    end = match.index + match[0].length;
-  }
-  return html + escapeScoreText(fate.slice(end));
-}
-
-function scoreDetailsText(score) {
-  if (!score) return "Could not load this expedition's details.";
-  if (score.player) {
-    try { return getStatString(score, true); } catch { /* Older records may lack full state. */ }
-  }
-  return `Player: ${escapeScoreText(score.who)}\nClass: ${escapeScoreText(score.character)}\nScore: ${score.score}\nDiff: ${score.hardlev}\nMobuls: ${score.timeused}\nWinner: ${score.winner ? 'Yes' : 'No'}\nFate: ${formatScoreFate(score.what)} on ${escapeScoreText(score.level)}`;
-}
-
-function printScore(p, local = scoreboardLocal, latest = false) {
+function printScore(p) {
   let score;
   if (p.winner) {
     if (ULARN) {
@@ -399,28 +352,17 @@ function printScore(p, local = scoreboardLocal, latest = false) {
     }
   } else {
     if (ULARN) {
-      score = `${padString(Number(p.score).toLocaleString(), 10)}  ${padString(`` + p.hardlev, 4)}  ${padString(p.who, -24)}  ${padString(p.character, -10)}  `;
+      score = `${padString(Number(p.score).toLocaleString(), 10)}  ${padString(`` + p.hardlev, 4)}  ${padString(p.who, -24)}  ${padString(p.character, -10)}  ${p.what} on ${p.level}`;
     } else {
-      score = `${padString(Number(p.score).toLocaleString(), 10)}   ${padString(`` + p.hardlev, 10)}   ${padString(p.who, -25)} `;
+      score = `${padString(Number(p.score).toLocaleString(), 10)}   ${padString(`` + p.hardlev, 10)}   ${padString(p.who, -25)} ${p.what} on ${p.level}`;
     }
   }
   const endcode = GAMEOVER ? `<br>` : ``;
 
   const isNewScore = gameID ? p.gameID.split(`+`)[0] == gameID.split(`+`)[0] : false;
 
-  score = escapeScoreText(score);
-  if (!p.winner) score += `${formatScoreFate(p.what)} on ${escapeScoreText(p.level)}`;
   if (isNewScore) {
     score = `<b>${score}</b>`;
-  }
-
-  if (latest) {
-    const board = p.winner ? winners : losers;
-    const index = board.findIndex(entry => entry.gameID === p.gameID);
-    const position = index < 0 ? '' : `<span class="score-latest-position">${scoreboardLocal ? 'Local' : GOTW ? 'Weekly' : 'Global'} ${p.winner ? 'winners' : 'visitors'} · #${index + 1}</span>`;
-    score = `<span class="score-latest-label">Your latest expedition</span>${position}<span class="score-latest-value">${escapeScoreText(Number(p.score).toLocaleString())}<small> score</small></span><span>${escapeScoreText(p.who)} · ${escapeScoreText(p.character)} · Difficulty ${escapeScoreText(p.hardlev)}</span><span>${p.winner ? 'Victory' : formatScoreFate(p.what)} on ${escapeScoreText(p.level)}</span><span class="score-latest-hint">View expedition details →</span>`;
-  } else if (isNewScore) {
-    score += ` <span class="score-you">← You</span>`;
   }
 
   // console.log(`score.js`, dofs, gameID, p.gameID, isNewScore, `${p.gameID}${addplus}`);
@@ -428,7 +370,8 @@ function printScore(p, local = scoreboardLocal, latest = false) {
   // use this to keep local players off the scoreboard
   // const local = !navigator.onLine || isLocal() || isFile();
 
-  lprcat(`<a href='#'${latest ? ' class="score-latest" data-score-latest="true"' : isNewScore ? ' class="score-current"' : ''} data-score-game='${escapeScoreText(p.gameID)}' data-score-local='${local}' data-score-winner='${p.winner}'>${score}</a>${endcode}`);
+  const local = !navigator.onLine;
+  lprcat(`<a href='javascript:dbQueryLoadGame("${p.gameID}", ${local}, ${p.winner})'>${score}</a>${endcode}`);
   if (!GAMEOVER) lprc(`\n`);
 }
 
@@ -457,12 +400,8 @@ function printScoreBoard(board, header, offset) {
 
 
 async function dbQueryLoadGame(gameID, local, winner) {
-  const request = ++scoreDetailsRequest;
-  const boardRequest = scoreboardRequest;
   const endGameScore = new LocalScore();
   let stats = ``;
-  setDiv('STATS', 'Loading expedition details…');
-  window.dispatchEvent(new Event('ularn:update'));
 
   // clicked on current game
   if (endGameScore.gameID === gameID) {
@@ -478,21 +417,8 @@ async function dbQueryLoadGame(gameID, local, winner) {
       stats = await cloudflareLoadGame(gameID); // loadgame calls getStatString()
     }
   }
-  if (!scoreboardActive || request !== scoreDetailsRequest || boardRequest !== scoreboardRequest) return;
-  // Logs and character names are data, including those received from the service.
-  const template = document.createElement('template');
-  template.innerHTML = stats;
-  template.content.querySelectorAll('a[href^="https://larn.org/larn/tv/"]').forEach(link => link.remove());
-  setDiv(`STATS`, escapeScoreText(template.content.textContent.trim()));
-  window.dispatchEvent(new Event('ularn:update'));
+  setDiv(`STATS`, stats);
 }
-
-document.addEventListener('click', event => {
-  const link = event.target.closest?.('a[data-score-game]');
-  if (!link) return;
-  event.preventDefault();
-  dbQueryLoadGame(link.dataset.scoreGame, link.dataset.scoreLocal === 'true', link.dataset.scoreWinner === 'true');
-});
 
 
 
@@ -657,8 +583,6 @@ async function died(reason, slain) {
     }
   }
 
-  if (typeof becomeGhost === "function" && becomeGhost(reason)) return;
-
   const winner = reason === DIED_WINNER;
   player.winner = winner;
   player.reason = reason;
@@ -761,6 +685,11 @@ async function writeScoreToDatabase(endGameScore) {
       !retriedGOTW // on first GOTW attempt
     ) {
     localWriteHighScore(endGameScore);
+
+    if (!navigator.onLine) {
+      console.error(`writeScoreToDatabase(): offline`);
+      return;
+    }
 
     // use this to keep local players off the scoreboard
     // if (!navigator.onLine || isLocal() || isFile()) {

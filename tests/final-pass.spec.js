@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
 const faults = new WeakMap();
 test.beforeEach(async ({ page }) => {
-  await page.route("**/rest/v1/ularn_scores**", route => route.request().method() === "POST"
-    ? route.fulfill({ status: 201 }) : route.fulfill({ json: [] }));
   const errors = [];
   faults.set(page, errors);
   page.on("pageerror", (e) => errors.push(e.message));
@@ -107,15 +105,11 @@ test("town stays within a web GPU budget after the poly and light cuts", async (
   page,
 }) => {
   await start(page);
-  // Count the hero's 4.7k triangles too.
-  await expect.poll(() => page.evaluate(() => ularnGraphics.metrics().heroVisible)).toBe(true);
   await page.waitForTimeout(400);
   const metrics = await page.evaluate(() => ularnGraphics.metrics());
   console.log("Town graphics", metrics);
   expect(metrics.drawCalls).toBeLessThan(500);
-  // Each new game lays out a different town: 15 towns measured 28.3k–35.2k
-  // in 1.8.1 and 1.8.2 alike (KayKit dressing and rigged heroes since 1.6.0).
-  expect(metrics.triangles).toBeLessThan(38000);
+  expect(metrics.triangles).toBeLessThan(30000);
   expect(metrics.lights).toBeLessThanOrEqual(6);
   expect(metrics.environment).toBe(false);
   expect(metrics.bloom).toBe(false);
@@ -129,14 +123,6 @@ test("all generated floors and changed inventory survive a save and reload", asy
   await start(page);
   const saved = await page.evaluate(() => {
     for (let depth = 1; depth <= 20; depth++) newcavelevel(depth);
-    // A loot goblin part-way to vanishing keeps its countdown through the reload.
-    let spot = null;
-    for (let x = 1; x < MAXX - 1 && !spot; x++)
-      for (let y = 1; y < MAXY - 1 && !spot; y++)
-        if (itemAt(x, y).matches(OEMPTY) && !monsterAt(x, y) && (x !== player.x || y !== player.y)) spot = { x, y };
-    const goblin = createMonster(LOOTGOBLIN);
-    goblin.lootGoblinTurns = 37;
-    setMonster(spot.x, spot.y, goblin);
     take(createObject(OLARNEYE));
     take(createObject(OPOTION, 21));
     learnSpell("pro");
@@ -154,14 +140,11 @@ test("all generated floors and changed inventory survive a save and reload", asy
       level: s.level,
       gold: s.player.GOLD,
       bank: s.player.BANKACCOUNT,
-      spot,
-      goblinTurns: monsterAt(spot.x, spot.y)?.lootGoblinTurns,
     };
   });
-  expect(saved.goblinTurns, "the test goblin was placed").toBe(37);
   await page.reload();
   await page.locator("#continue").click();
-  const loaded = await page.evaluate((spot) => {
+  const loaded = await page.evaluate(() => {
     const s = new GameState(false);
     return {
       levels: JSON.stringify(s.LEVELS),
@@ -172,10 +155,8 @@ test("all generated floors and changed inventory survive a save and reload", asy
       level: s.level,
       gold: s.player.GOLD,
       bank: s.player.BANKACCOUNT,
-      spot,
-      goblinTurns: monsterAt(spot.x, spot.y)?.lootGoblinTurns,
     };
-  }, saved.spot);
+  });
   // Compare large fields as booleans to avoid dumping an entire save on a failure.
   expect(
     loaded.levels === saved.levels,

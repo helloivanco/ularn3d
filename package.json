@@ -1,17 +1,14 @@
 {
   "name": "ularn-3d",
-  "version": "1.8.4",
+  "version": "1.9.0",
   "private": true,
   "type": "module",
   "description": "Ularn — The Caves Below, an offline dungeon adventure",
   "author": "Ularn contributors",
   "main": "desktop/main.cjs",
   "scripts": {
-    "audio:build": "node scripts/build-audio.mjs",
-    "models:rat": "node scripts/build-rat.mjs",
-    "site:capture": "node scripts/capture-site.mjs",
     "dev": "node scripts/build-engine.mjs && vite --host 0.0.0.0",
-    "build": "node scripts/build-engine.mjs --production && vite build",
+    "build": "node scripts/build-engine.mjs && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "playwright test",
     "desktop": "npm run build && electron .",
@@ -26,7 +23,6 @@
     "version": "node scripts/sync-version.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.117.2",
     "three": "^0.186.0"
   },
   "devDependencies": {

@@ -27,7 +27,7 @@
     />
     <meta property="og:url" content="https://ularn-3d.vercel.app/changelog/" />
     <meta property="og:image" content="https://ularn-3d.vercel.app/social/ularn.png" />
-    <meta property="og:image:alt" content="Ularn 3D torchlit cave room where a knight fights a skeleton beside a jackal, a chest, a potion, a sapphire and gold" />
+    <meta property="og:image:alt" content="Ularn overhead town with symbol map and adventure controls" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="What’s New — Ularn 3D Changelog" />
     <meta
@@ -35,7 +35,7 @@
       content="See recent Ularn 3D updates and open GitHub Releases for every build."
     />
     <meta name="twitter:image" content="https://ularn-3d.vercel.app/social/ularn.png" />
-    <meta name="twitter:image:alt" content="Ularn 3D torchlit cave room where a knight fights a skeleton beside a jackal, a chest, a potion, a sapphire and gold" />
+    <meta name="twitter:image:alt" content="Ularn overhead town with symbol map and adventure controls" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -61,7 +61,23 @@
   </head>
   <body>
     <a class="skip-link" href="#whats-new">Skip to what’s new</a>
-    <site-header current="changelog"></site-header>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Ularn 3D home">
+        <img src="/favicon.svg" width="38" height="38" alt="" />
+        <span class="brand-word">ULARN 3D<small>THE CAVES BELOW</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/about/">About</a>
+        <a href="/changelog/" aria-current="page">What’s New</a>
+        <a class="nav-cta" href="/play/">Play free <span aria-hidden="true">↗</span></a>
+        <a
+          class="nav-cta nav-cta--secondary web-only"
+          href="/downloads/Ularn.windows.exe"
+          aria-label="Download Ularn 3D for Windows, version __APP_VERSION__"
+          >Download for Windows</a
+        >
+      </nav>
+    </header>
 
     <main id="whats-new" class="wrap">
       <header class="page-hero">
@@ -72,7 +88,7 @@
           Full build history and Windows artifacts are on
           <a href="https://github.com/helloivanco/ularn3d/releases" rel="noopener noreferrer">GitHub Releases</a>.
         </p>
-        <div class="cta-row cta-row--offset">
+        <div class="cta-row" style="margin-top: 1.5rem">
           <a class="button accent" href="/play/">Play in your browser <span aria-hidden="true">↗</span></a>
           <a
             class="button ghost"
@@ -98,794 +114,16 @@
         </p>
 
         <ol class="changelog-list">
-          <li id="v1-8-4">
-            <header><span class="changelog-version">v1.8.4</span><h3>A clear first step</h3></header>
-            <ul>
-              <li>A new game never starts with you standing on a town building. Buildings are still placed at random, but they keep off your square, the way classic Larn keeps new monsters off it.</li>
-              <li>The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-8-3">
-            <header><span class="changelog-version">v1.8.3</span><h3>The goblin keeps its clock</h3></header>
-            <ul>
-              <li>A loot goblin no longer starts its countdown over when you continue a saved game. It still vanishes 200 turns after it appears, as it does in one sitting.</li>
-              <li>The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-8-2">
-            <header><span class="changelog-version">v1.8.2</span><h3>Lighter and quicker</h3></header>
-            <ul>
-              <li>The game downloads much less: the item pictures went from 12&nbsp;MB to under 2&nbsp;MB, the classic rules script is about 40% smaller, and the Cinematic effects are fetched only if you play in Cinematic.</li>
-              <li>After an update, your browser keeps the 3D engine it already has instead of downloading it again.</li>
-              <li>In Cinematic, turning the camera or walking near wall torches is smoother: their shadows are redrawn only when a wall they light actually moves, once the camera settles.</li>
-              <li>Loot appears without a hitch: item pictures arrive ready to draw, instead of being cleaned up in your browser one by one.</li>
-              <li>The first time you walk behind a building in town, it fades without a stutter.</li>
-              <li>The corner map does less work on each step.</li>
-              <li>The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-8-1">
-            <header><span class="changelog-version">v1.8.1</span><h3>Clear sight in the caves</h3></header>
-            <ul>
-              <li>On Windows, heroes, skeletons and every chest, barrel, crate, candle and torch show their colors again. Since 1.6.0 the desktop app had drawn them plain white.</li>
-              <li>In Cinematic, the caves are as easy to read as Auto: a soft light fills every corner you have explored, and your lantern, the torches and the candles add warm pools on top. The dark edge around the screen is lighter.</li>
-              <li>In the Cinematic town, the knight&rsquo;s silver no longer burns white in the sun.</li>
-              <li>Walls lower in front of any creature, item, chest, staircase or fountain you know about, not only in front of your hero, so nothing hides behind them.</li>
-              <li>The caves open on the wider view again, so you see more around you. Your cave zoom is reset once.</li>
-              <li>The first time you find a way up or down on a floor, a notice tells you, and your map glows in the color of the arrow that now points to it.</li>
-              <li>Wall bricks run in level courses from block to block, and wall tops are paved in one direction instead of a patchwork.</li>
-              <li>Stairs up are marked green and stairs down red, matching their map symbols and compass arrows.</li>
-              <li>The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-8-0">
-            <header><span class="changelog-version">v1.8.0</span><h3>The whole floor at a glance</h3></header>
-            <ul>
-              <li>The map in the corner now shows the whole floor at once. It no longer scrolls with you: your gold marker moves across it, and ground you have not explored stays dark.</li>
-              <li>Once you have seen a way up or down, a green arrow (up) or red arrow (down) points from you toward the nearest one, like a compass. It turns as you walk. Dead ends get no arrow, and the Expand map shows the same arrows.</li>
-              <li>In Cinematic, creatures, your hero and the things you find no longer burn white beside a wall torch or under your lantern. They keep their colors, faces and shading.</li>
-              <li>In Cinematic, a creature standing between you and the camera no longer shows a black front, while the caves keep their darkness away from the light.</li>
-              <li>On short phone screens the map stays a slim strip, so the destination menu is never covered.</li>
-              <li>The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-7-2">
-            <header><span class="changelog-version">v1.7.2</span><h3>Candlelight and a breeze</h3></header>
-            <ul>
-              <li>Candles in the caves burn: every wick has a small flame that sways, stretches and brightens on its own beat, with a soft glow around it.</li>
-              <li>In Cinematic, the candles nearest you light their corner with a warm, wavering glow, alongside your lantern and the wall torches.</li>
-              <li>In Cinematic, the town&rsquo;s lawns grow a thicker meadow, and the grass, wildflowers and bushes sway in a breeze that rolls across the town.</li>
-              <li>Cinematic keeps flames and grass moving smoothly while you stand still. Reduced motion holds them still.</li>
-              <li>The caves open closer on your hero, so they no longer look small on entering. Your earlier zoom in the caves is reset once to the new view.</li>
-              <li>Your hero no longer flashes in as the old character before the new one loads. The title starts loading your hero while you choose, so play opens with them ready.</li>
-              <li>The calling portraits on the title screen and the end-of-run recap show the new heroes.</li>
-              <li>Re-centering the camera in the caves no longer changes your zoom in town.</li>
-              <li>Entering a cave in Cinematic no longer logs graphics errors. The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-7-1">
-            <header><span class="changelog-version">v1.7.1</span><h3>Fewer dead ends</h3></header>
-            <ul>
-              <li>When the only way on is a closed door, the next step walks you to it instead of telling you to explore. Exploring still never opens doors for you, since a door can shock or weaken whoever opens it.</li>
-              <li>Beside a single closed door, the next step reads &ldquo;Open the door&rdquo; with its direction, and one click opens it.</li>
-              <li>Opening a door or aiming a spell offers eight direction buttons instead of unrelated pack commands. The spell list is titled Cast a spell.</li>
-              <li>Badly hurt with nothing hostile in sight, the next step offers Rest, which waits until you recover and wakes you if a creature appears. It is the classic M command, now in the Field Guide too.</li>
-              <li>In stores, the college and the trading post, point at a listed choice to light it and click to choose it.</li>
-              <li>Every item in your pack shows its picture, including your starting gear, a continued expedition and anything you buy.</li>
-              <li>Continuing an expedition opens the journal at the latest entry instead of the oldest.</li>
-              <li>Town destinations use the names on the building signs, and arrow keys move your hero again right after you pick one.</li>
-              <li>Settings checkboxes sit beside their labels.</li>
-              <li>Co-op scores from runs that use the pack menu verify again once the score service is updated. The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-7-0">
-            <header><span class="changelog-version">v1.7.0</span><h3>Lantern-lit caves and a pack at hand</h3></header>
-            <ul>
-              <li>Click any item in your pack to use it. A small menu offers what it can do: drink, read, eat, wear, wield or drop. Arrow keys move through the menu and each choice&rsquo;s own key picks it.</li>
-              <li>If an item of the same kind lies at your feet, you are asked to step off it first, so the one used is the one from your pack. It works the same in multiplayer rooms.</li>
-              <li>The rats along the cave walls are animated 3D rats that sniff, groom, rear up and scurry from tile to tile.</li>
-              <li>Bestiary cards no longer squash together or overlap, and creatures you haven&rsquo;t met yet show as clean silhouettes.</li>
-              <li>In Cinematic, the caves are lit for real. Your lantern lights the stone around you, and every creature, chest and pillar casts a shadow.</li>
-              <li>The nearest wall torches flicker, and their light stops at the walls instead of reaching into the next corridor. Away from any light, rooms fade into darkness.</li>
-              <li>Underground, armor and blades catch a faint glint of distant torchlight instead of the town&rsquo;s sky. In the volcano, the cracks in the basalt glow on their own, beyond your lantern.</li>
-              <li>In Cinematic, the town is set in late afternoon. A low golden sun throws long shadows from the buildings, lamp posts and trees, and the shade takes on the sky&rsquo;s blue.</li>
-              <li>Balanced and Auto look as before. The classic rules are unchanged.</li>
-              <li>The website has new screenshots from the lit caves and the town, a portrait of every calling, and a new social card.</li>
-            </ul>
-          </li>
-          <li id="v1-6-0">
-            <header><span class="changelog-version">v1.6.0</span><h3>Living heroes and a weekly challenge</h3></header>
-            <ul>
-              <li>The title screen has a Weekly challenge: everyone who plays it this week explores the same town, store and dungeon. A new one starts every Monday at 00:00 UTC.</li>
-              <li>Each week sets the calling and difficulty for everyone, whatever you picked for your own expeditions.</li>
-              <li>Your first weekly run on this browser is the one that counts. Continue picks it up like any expedition, and later runs that week are practice that is never recorded.</li>
-              <li>The weekly board ranks this week&rsquo;s runs and marks yours. During a weekly run, the in-game scoreboard shows it too.</li>
-              <li>Every weekly floor is ready before you set out, so nothing you do on the way down changes what waits there.</li>
-              <li>Your hero is now a fully animated character for every calling: idle, walking and running, sword swings, spellcasting, flinching and falling.</li>
-              <li>Zombies, wraiths and vampires rise as animated skeletons.</li>
-              <li>On wide windows the camera keeps your hero at the center of the screen instead of off to the right of the map and inventory panels.</li>
-              <li>Stairs going down are a stairwell sunk into the floor, and stairs going up are solid steps with railings. Nothing floats above them any more, and dead-end rubble no longer looks like spikes.</li>
-              <li>Cave corners and dead ends gather barrels, crates, kegs, candles and rubble, and torches burn on the walls. None of it blocks your way or hides loot.</li>
-              <li>Chests are banded wooden chests.</li>
-              <li>The town has lamp posts along its paths, barrels and crates by the shops, and wildflowers, bushes and stones across the lawns.</li>
-              <li>In Cinematic, wall torches throw warm pools of light across the stone and onto you, burning redder in the volcano. Walls cast a soft shade onto the floor and torch flames flicker.</li>
-              <li>The first swing on a floor no longer hitches while effects warm up. The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-5-0">
-            <header><span class="changelog-version">v1.5.0</span><h3>Sights, sound and a next step</h3></header>
-            <ul>
-              <li>Every surface is repainted in far finer detail: hand-cut flagstones that never repeat across a room, laid wall courses, a meadow of grass, overlapping slate roofs and weathered planks. The volcano floor is now cooled basalt with glowing cracks.</li>
-              <li>In Cinematic, the stones near you catch your lantern light on their edges.</li>
-              <li>Every trap looks like what it is: arrow plates, trapdoors, teleport rune circles, dart traps and pits. Thrones show their jewels until you pry them off, mirrors reflect, and the sphere of annihilation is a black void.</li>
-              <li>Altars, statues, chests and the gelatinous cube are remodelled. McDope’s wares and the amulet of life preservation have their own models, and the cure potion glows once you know it.</li>
-              <li>Loot rests on the floor with a soft shadow. Diamonds, blades and pale potions are no longer missing pieces, and rings lose the white patch in their middle.</li>
-              <li>Ularn has a new original orchestral score: strings, horns, woodwinds, harp, celesta and choir, built around one theme you will start to recognise.</li>
-              <li>The town plays a pastoral tune with something uneasy underneath. The caves are a slow hymn of stone and shadow, and from floor 8 the deep halls grow darker still. The volcano churns with an ominous riff and low brass.</li>
-              <li>The music rises as danger nears: a pulse when a creature is close, then brass and timpani when you are surrounded or trading blows.</li>
-              <li>Short orchestral cues mark levelling up, each new depth you reach, finding the cure, death and victory.</li>
-              <li>Fountains, altars and thrones have their own sounds, and spells and stairs vary a little each time.</li>
-              <li>Music still loads one region at a time and plays offline in the desktop app.</li>
-              <li>A prompt under your hero shows the next step: what the tile underfoot allows and its key, a creature in reach to attack, or where to head next, such as the stairs you have found, the caves, or home with the cure. Click or tap it to do it.</li>
-              <li>The title answers Enter at once. Continue names your saved hero, their depth and level, and the time they have left.</li>
-              <li>Going deeper than any earlier expedition is marked on the floor card and with a notice.</li>
-              <li>Controllers work on every screen. The stick or d-pad moves and attacks, A takes the next step, X explores, Y opens your pack and Menu pauses. In menus the d-pad moves between buttons and A chooses. The Field Guide lists every button.</li>
-              <li>Keyboard focus shows a gold ring, and the run recap takes focus so Tab reaches Try again first.</li>
-              <li>On phones, notices and messages sit above the new prompt instead of over it.</li>
-              <li>The recap no longer names a hero’s calling twice when the hero is named after it, and says “1 mobul”. The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-4-0">
-            <header><span class="changelog-version">v1.4.0</span><h3>Every blow lands</h3></header>
-            <ul>
-              <li>Hits flash the creature and knock it back, damage numbers rise from the blow, and a nameplate shows how wounded your foe is, never its exact health.</li>
-              <li>Heavy blows shake the view and pause for a heartbeat. Slain creatures topple and sink, and the loot they drop springs out of the floor.</li>
-              <li>Spells burst where they land. Levelling up raises a column of light and a banner listing what you gained.</li>
-              <li>When you are hurt, the edges of the screen redden and your health bar shows what you lost. At low health a heartbeat sounds and the music dulls.</li>
-              <li>Each new floor fades in with its depth, and tells you if you fell through a trap door.</li>
-              <li>Death plays out before a new recap: who killed you, how deep you reached, your kills and turns, and how the run compares with your best. Press R to try again with the same hero at once.</li>
-              <li>Your records, 23 feats and a bestiary of all 66 creatures now fill in as you play. The title screen remembers your last calling and difficulty.</li>
-              <li>A redesigned status panel: stat chips, an experience bar, a color-coded journal and item art in your pack.</li>
-              <li>The caves are framed closer, and town and caves remember their own zoom. In Cinematic, dust drifts in the caves and embers rise in the volcano.</li>
-              <li>Menu → Feel &amp; accessibility sets screen shake, reduced flashing, damage numbers, enemy wound bars and motion. The classic rules are unchanged.</li>
-            </ul>
-          </li>
-          <li id="v1-3-82">
-            <header><span class="changelog-version">v1.3.82</span><h3>Auto explore, scores that stick, quicker multiplayer</h3></header>
-            <ul>
-              <li>Press X or the new Explore button to chart a floor automatically. It stops when a creature appears or something needs you, and picks up loot when auto-loot is on.</li>
-              <li>Away from the stairs, &gt; and &lt; walk you to stairs you have already found, then a second press takes them. G travels to an object by its symbol.</li>
-              <li>Auto explore stays off in multiplayer rooms, where every step is shared with your party.</li>
-              <li>On phones, your spells, attributes, gold, armor and weapon no longer overlap each other or the journal.</li>
-              <li>When a multiplayer expedition ends, every player gets their own result on the global leaderboard, however long the run was.</li>
-              <li>A finished score the leaderboard refuses no longer holds up the scores after it.</li>
-              <li>The multiplayer Leaderboard shows everyone’s expeditions, with a separate tab for verified co-op runs.</li>
-              <li>Invite links open a filled-in join form with your name and calling, even if you were in another room before.</li>
-              <li>Hosting or joining marks you ready, so the host can start as soon as a friend arrives.</li>
-              <li>The password box only appears for rooms that need one, and host settings sit under Room options.</li>
-            </ul>
-          </li>
-          <li id="v1-3-81">
-            <header><span class="changelog-version">v1.3.81</span><h3>Torchlit caves in Cinematic</h3></header>
-            <ul>
-              <li>In Cinematic, the caves glow warmly around you and fade toward the edges of the view, with a soft vignette. Nearby creatures and treasure catch your light.</li>
-              <li>Volcano embers glow in Cinematic.</li>
-              <li>Balanced and Auto caves stay evenly lit, exactly as before.</li>
-            </ul>
-          </li>
-          <li id="v1-3-80">
-            <header><span class="changelog-version">v1.3.80</span><h3>Sharper picture</h3></header>
-            <ul>
-              <li>Auto graphics renders at full resolution on Retina and other high-density screens when your computer has room, and keeps edges smooth with antialiasing at every level. Slower machines still step down.</li>
-              <li>Auto remembers how sharp your computer can go, so later sessions start there instead of climbing again.</li>
-              <li>Loot on the floor is drawn smoothly at every zoom instead of shimmering, without dark fringes.</li>
-              <li>Cave walls are shaded a little lighter on one side and darker on the other, so corners and corridors read with more depth while caves stay evenly lit.</li>
-              <li>Stone relief lines up with the painted mortar in town and on buildings.</li>
-              <li>The dark around explored cave floors no longer shows a seam.</li>
-              <li>Cinematic ambient occlusion shades the base of walls and objects instead of darkening large areas, and costs less to draw.</li>
-            </ul>
-          </li>
-          <li id="v1-3-79">
-            <header><span class="changelog-version">v1.3.79</span><h3>Smoother walking</h3></header>
-            <ul>
-              <li>Holding a direction or following a clicked route glides at an even speed from tile to tile instead of pausing on every step. The camera moves just as smoothly. A turn is still one move.</li>
-              <li>The first step of a hold flows straight into the second, and letting go eases to a stop on your tile.</li>
-              <li>Creatures chasing you move at the same steady pace, and a fast creature’s double step glides instead of jumping.</li>
-              <li>Rotate, zoom and recenter ease into place, and the view slides instead of jumping when the effects panel appears.</li>
-              <li>Fewer hitches while walking: the turn counter, journal, autosave and camera settings do less work on each step, and Auto changes resolution only when you stop.</li>
-              <li>Wall rats stay put while you explore, and Cinematic shadows follow the hero smoothly.</li>
-            </ul>
-          </li>
-          <li id="v1-3-78">
-            <header><span class="changelog-version">v1.3.78</span><h3>Multiplayer rooms ready to play</h3></header>
-            <ul>
-              <li>Creating and joining a room show progress. Select Ready to play, then the host starts the expedition.</li>
-              <li>Everyone controls their own adventurer, inventory and explored map. Spectators can follow and chat.</li>
-              <li>Room permissions, shared actions, reconnecting and host transfers are checked by the server.</li>
-              <li>Chat quick sends preserve drafts, show delivery feedback and count unread messages when minimized.</li>
-              <li>Leave room is visible in the lobby and during play, and returns to the welcome screen.</li>
-            </ul>
-          </li>
-          <li id="v1-3-77">
-            <header><span class="changelog-version">v1.3.77</span><h3>Running spends a turn</h3></header>
-            <ul>
-              <li>Shift, or a capital direction key, runs until a wall, a fight, or an object. Each open step spends a turn.</li>
-              <li>Solo floors still keep one lemming, the classic monster window, and no floating eye on floor 1.</li>
-            </ul>
-          </li>
-          <li id="v1-3-76">
-            <header><span class="changelog-version">v1.3.76</span><h3>Solo monsters on the classic floor</h3></header>
-            <ul>
-              <li>Solo floors stock monsters on the same tiles as 1.3.39, then keep a single lemming.</li>
-              <li>Solo monster turns use the classic window again, not the multiplayer aura.</li>
-              <li>Floor 1 still has no floating eye, and the starting dagger still kills the one lemming.</li>
-            </ul>
-          </li>
-          <li id="v1-3-75">
-            <header><span class="changelog-version">v1.3.75</span><h3>A cleaner footer</h3></header>
-            <ul>
-              <li>Footer items align on desktop and stack cleanly on smaller screens.</li>
-              <li>Footer navigation removes Windows and replaces the GitHub text with an accessible icon.</li>
-            </ul>
-          </li>
-          <li id="v1-3-74">
-            <header><span class="changelog-version">v1.3.74</span><h3>Shorter homepage Play button</h3></header>
-            <ul><li>The homepage game button is labelled “Play.”</li></ul>
-          </li>
-          <li id="v1-3-73">
-            <header><span class="changelog-version">v1.3.73</span><h3>Shorter Play navigation</h3></header>
-            <ul><li>The main navigation labels its game link “Play.”</li></ul>
-          </li>
-          <li id="v1-3-72">
-            <header><span class="changelog-version">v1.3.72</span><h3>Windows version on the download card</h3></header>
-            <ul>
-              <li>The Windows download card shows the version of the available desktop release.</li>
-              <li>Its version and download link match while the next Windows build is being prepared.</li>
-            </ul>
-          </li>
-          <li id="v1-3-71">
-            <header><span class="changelog-version">v1.3.71</span><h3>Intact buildings and sharper blades</h3></header>
-            <ul>
-              <li>Buildings stay intact beside the hero. When they block the view, the whole structure fades without exposing inner walls.</li>
-              <li>Adventurer and Rogue daggers have clean tapered points and clearer bevels.</li>
-              <li>Four enemy swords have sharp tips, and affected portraits match their updated models.</li>
-            </ul>
-          </li>
-          <li id="v1-3-70">
-            <header><span class="changelog-version">v1.3.70</span><h3>Stable heroes and matching creature cards</h3></header>
-            <ul>
-              <li>Heroes stay planted at diagonal corridor corners without flickering.</li>
-              <li>All 66 creature cards show portraits of the same 3D models seen in the dungeon.</li>
-              <li>Windows executable filenames include the version of the downloaded build.</li>
-            </ul>
-          </li>
-          <li id="v1-3-69">
-            <header><span class="changelog-version">v1.3.69</span><h3>Reliable Windows downloads</h3></header>
-            <ul>
-              <li>Download links stay on a complete Windows release while the next build is being prepared.</li>
-              <li>A clearer download card links to a verification guide. Releases check executable and checksum files before publishing.</li>
-            </ul>
-          </li>
-          <li id="v1-3-68">
-            <header><span class="changelog-version">v1.3.68</span><h3>Stable ground edges and house cutaways</h3></header>
-            <ul>
-              <li>Town and dungeon bases meet the floors without overlapping edge faces that flicker during movement.</li>
-              <li>Roofs and near walls cut away around the hero. Floors and rear walls stay solid, and houses restore when clear.</li>
-            </ul>
-          </li>
-          <li id="v1-3-67">
-            <header><span class="changelog-version">v1.3.67</span><h3>Readable scoreboard fates</h3></header>
-            <ul>
-              <li>Fate shows creature names in their colors instead of HTML tags, for current, saved and global scores.</li>
-              <li>Expedition details show readable fate text too.</li>
-              <li>After death, your latest score has its own highlighted card and your row is marked in the board.</li>
-            </ul>
-          </li>
-          <li id="v1-3-66">
-            <header><span class="changelog-version">v1.3.66</span><h3>A more balanced play screen</h3></header>
-            <ul>
-              <li>Character setup is centered vertically beside the town scene, with clear space around the controls.</li>
-              <li>Repeated text is removed. Class guidance, Continue and new-expedition actions remain easy to find.</li>
-            </ul>
-          </li>
-          <li id="v1-3-65">
-            <header><span class="changelog-version">v1.3.65</span><h3>Joined walls and stable rooftops</h3></header>
-            <ul>
-              <li>Wall bodies, caps and floors meet cleanly, closing seams and removing flickering overlaps.</li>
-              <li>Town roofs stay solid. Buildings fade when they hide the hero and return to normal when clear.</li>
-              <li>Roof shingles change detail smoothly while you zoom or rotate.</li>
-            </ul>
-          </li>
-          <li id="v1-3-64">
-            <header><span class="changelog-version">v1.3.64</span><h3>A second look at the full cast</h3></header>
-            <ul>
-              <li>All eight classes have clearer silhouettes and details; the Rogue's hood fits its head.</li>
-              <li>All 66 enemies have distinct models, including the loot goblin. Serpents, insects, spirits, dragons and demon ranks read apart.</li>
-              <li>Wing membranes light correctly on both sides. Equipment, combat rules and visibility are unchanged.</li>
-              <li>Walking has less bounce and more natural knee and ankle movement. Quieter footsteps follow each landing, with softer exploration sounds.</li>
-              <li>Enemies ease into walking and settle naturally when they stop.</li>
-              <li>Sharper surface detail, deeper-looking walls and softer ground contact improve every area. Auto sharpens when there is room and lowers resolution when movement slows.</li>
-              <li>A simpler landing page and class portraits bring you into the world. Saved expeditions have a clear Continue action, and the landing preview allows phone scrolling.</li>
-            </ul>
-          </li>
-          <li id="v1-3-63">
-            <header><span class="changelog-version">v1.3.63</span><h3>Graphics, controls and expedition records</h3></header>
-            <ul>
-              <li>Animated creature models and detailed swords join the current game, with Auto graphics and regional music.</li>
-              <li>Expand the compact map to plan a route; hold a direction to keep moving and release it to stop.</li>
-              <li>Background save compression keeps stable progress. Completed solo scores sync globally when online.</li>
-              <li>Online rooms keep verified scores, chat, spectators and host migration.</li>
-            </ul>
-          </li>
-          <li id="v1-3-62">
+          <li id="v1-9-0">
             <header>
-              <span class="changelog-version">v1.3.62</span>
-              <h3>A lemming is easy to hit</h3>
+              <span class="changelog-version">v1.9.0</span>
+              <h3>Back to 1.3.19</h3>
             </header>
             <ul>
-              <li>A level-1 adventurer with the starting dagger usually kills a lemming in one swing</li>
-              <li>That hit still finishes it. Other creatures are unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-61">
-            <header>
-              <span class="changelog-version">v1.3.61</span>
-              <h3>Quicker steps</h3>
-            </header>
-            <ul>
-              <li>You stop at a wall. The stride stays on open floor and does not draw you inside the rock</li>
-              <li>A step is quicker than before. A turn is still one move</li>
-              <li>The dagger is a thin edge. A dwarf still carries a spear, Rambo a lance, and Wizard, Elf, Ogre, and Klingon stay unarmed</li>
-            </ul>
-          </li>
-          <li id="v1-3-60">
-            <header>
-              <span class="changelog-version">v1.3.60</span>
-              <h3>Expedition audio</h3>
-            </header>
-            <ul>
-              <li>Town and the caves play quiet original music after you turn sound on. The volcano uses the cave music, lower and dryer</li>
-              <li>A step, a sword swing, a hit, a door, stairs, and a spell each sound once with the action, then stop</li>
-              <li>Sound stays off the title screen. The expedition control still silences music and effects together</li>
-            </ul>
-          </li>
-          <li id="v1-3-59">
-            <header>
-              <span class="changelog-version">v1.3.59</span>
-              <h3>A real swing and a real step</h3>
-            </header>
-            <ul>
-              <li>A weapon stroke winds up, cuts, and follows through. The dagger in hand is a short blade. A spear or lance stays long</li>
-              <li>Bare hands stay bare. Wizard, Elf, Ogre, and Klingon do not swing a sword they are not holding</li>
-              <li>Walking is a step, with a lift and a plant, instead of a slide. A turn is still one move</li>
-            </ul>
-          </li>
-          <li id="v1-3-58">
-            <header>
-              <span class="changelog-version">v1.3.58</span>
-              <h3>Different wall rats</h3>
-            </header>
-            <ul>
-              <li>Fewer rats sit on dungeon walls. A corridor shows one or two, not a row of copies</li>
-              <li>Each rat has its own size, color, facing, and pose, so two in one scene are not the same drawing</li>
-              <li>They stay scenery. You still cannot fight, loot, or click them</li>
-            </ul>
-          </li>
-          <li id="v1-3-57">
-            <header>
-              <span class="changelog-version">v1.3.57</span>
-              <h3>Fewer lemmings</h3>
-            </header>
-            <ul>
-              <li>A cave keeps one lemming, so they no longer stand in a ring on the tiles around you</li>
-              <li>That lemming is still the classic weak one: no hit points, no armor, and no damage</li>
-            </ul>
-          </li>
-          <li id="v1-3-56">
-            <header>
-              <span class="changelog-version">v1.3.56</span>
-              <h3>Fantasy diorama</h3>
-            </header>
-            <ul>
-              <li>Stone and grass keep their pictures, with worn edges, moss, and dirt so floors repeat less</li>
-              <li>Town landmarks read apart: shop signs, the college banner, bank columns, the home garden, the cave mouth, and the volcano</li>
-              <li>The surface shaft is a laddered well, distinct from stairs and the town gate</li>
-              <li>The eight callings have their own silhouette, and the weapon in hand is the one you wield</li>
-              <li>Lemming, gnome, jackal, floating eye, and red dragon are small sculpted creatures. The other creatures keep their pictures</li>
-              <li>Fire, ice, lightning, and protective magic move differently, and Balanced stays the quiet preset</li>
-            </ul>
-          </li>
-          <li id="v1-3-55">
-            <header>
-              <span class="changelog-version">v1.3.55</span>
-              <h3>Play screen links</h3>
-            </header>
-            <ul>
-              <li>About and What’s New sit at the top right, beside the field guide</li>
-              <li>History is gone from the play screen. Verify Download, the GitHub mark, and Github sit on one line under the Windows download</li>
-              <li>Sound stays off the title screen and returns once an expedition starts</li>
-            </ul>
-          </li>
-          <li id="v1-3-54">
-            <header>
-              <span class="changelog-version">v1.3.54</span>
-              <h3>Rats in profile</h3>
-            </header>
-            <ul>
-              <li>The small rats on dungeon walls are a side-view pixel rat: brown body, pink ears, a dark eye, pink feet, and a long pink tail</li>
-              <li>They stay small, flat, and unlit, and you still cannot fight, loot, or click them</li>
-              <li>Town stays still</li>
-            </ul>
-          </li>
-          <li id="v1-3-53">
-            <header>
-              <span class="changelog-version">v1.3.53</span>
-              <h3>Clearer steps</h3>
-            </header>
-            <ul>
-              <li>Sprites and you sit on whole pixels, so they stay sharp instead of soft or blocky</li>
-              <li>The stone picture on the floor and walls is the same, and it stays sharp</li>
-              <li>The camera and you ease onto the next step. A turn is still one move</li>
-            </ul>
-          </li>
-          <li id="v1-3-52">
-            <header>
-              <span class="changelog-version">v1.3.52</span>
-              <h3>Travel past distant creatures</h3>
-            </header>
-            <ul>
-              <li>A walk stops for a creature only when it is on a neighboring tile, including diagonally</li>
-              <li>A creature down the hall, around a corner, or only on screen no longer ends the walk</li>
-              <li>Lemmings are placed less often, so a floor is not packed with them</li>
-            </ul>
-          </li>
-          <li id="v1-3-51">
-            <header>
-              <span class="changelog-version">v1.3.51</span>
-              <h3>Visible version notes</h3>
-            </header>
-            <ul>
-              <li>What’s New shows the version list again</li>
-              <li>The notes were already on the page; they stayed blank when the list grew taller than the window</li>
-            </ul>
-          </li>
-          <li id="v1-3-50">
-            <header>
-              <span class="changelog-version">v1.3.50</span>
-              <h3>Play title line</h3>
-            </header>
-            <ul>
-              <li>The play screen drops “Time moves only when you do.” and the version line under the links</li>
-              <li>The cave-and-gem mark sits on the Ularn 3D line, and “The caves below.” is smaller underneath</li>
-            </ul>
-          </li>
-          <li id="v1-3-49">
-            <header>
-              <span class="changelog-version">v1.3.49</span>
-              <h3>Rats you can recognize</h3>
-            </header>
-            <ul>
-              <li>The small rats on dungeon walls have a head, ears, a body, and a tail</li>
-              <li>They stay flat and unlit, and you still cannot fight, loot, or click them</li>
-              <li>Town stays still</li>
-            </ul>
-          </li>
-          <li id="v1-3-48">
-            <header>
-              <span class="changelog-version">v1.3.48</span>
-              <h3>Solid dungeon floors</h3>
-            </header>
-            <ul>
-              <li>Close views of the cave floor no longer show dark cracks between the stones</li>
-              <li>The stone picture on the floor and walls is the same. Balanced caves stay evenly lit</li>
-            </ul>
-          </li>
-          <li id="v1-3-47">
-            <header>
-              <span class="changelog-version">v1.3.47</span>
-              <h3>Higher play column</h3>
-            </header>
-            <ul>
-              <li>The play screen no longer shows “A classic reawakened” or “The adventure awaits”</li>
-              <li>The character column starts at the top, beside Sound and the field guide</li>
-              <li>The watching line stays with those controls on the title screen, and under the place name once an expedition starts</li>
-            </ul>
-          </li>
-          <li id="v1-3-46">
-            <header>
-              <span class="changelog-version">v1.3.46</span>
-              <h3>Matching controls</h3>
-            </header>
-            <ul>
-              <li>Gold and quiet buttons on the site and the play screen share one shape, hover, and focus</li>
-              <li>Text fields, panels, and the links under the pages share the same spacing and hover</li>
-              <li>Home, About, and What’s New use one header and one footer</li>
-            </ul>
-          </li>
-          <li id="v1-3-45">
-            <header>
-              <span class="changelog-version">v1.3.45</span>
-              <h3>Play page mark</h3>
-            </header>
-            <ul>
-              <li>The play page title is Ularn 3D, with the cave-and-gem mark beside it and “The caves below” underneath. Sound, the field guide, and “The adventure awaits” stay along the top, and the watching line sits below that line</li>
-            </ul>
-          </li>
-          <li id="v1-3-44">
-            <header>
-              <span class="changelog-version">v1.3.44</span>
-              <h3>Start screen fits the window</h3>
-            </header>
-            <ul>
-              <li>The play screen shows the class choices, the class note, Multiplayer, Continue, and Download for Windows together on a normal desktop window</li>
-              <li>A saved expedition no longer pushes the Windows download below the fold</li>
-            </ul>
-          </li>
-          <li id="v1-3-43">
-            <header>
-              <span class="changelog-version">v1.3.43</span>
-              <h3>Clearer download links</h3>
-            </header>
-            <ul>
-              <li>Links under Download for Windows read About, What’s New, History, Verify Download, then a GitHub icon, each on one line</li>
-            </ul>
-          </li>
-          <li id="v1-3-42">
-            <header>
-              <span class="changelog-version">v1.3.42</span>
-              <h3>Chat emoji</h3>
-            </header>
-            <ul>
-              <li>The multiplayer chat box has an emoji button that opens a compact picker</li>
-              <li>Choosing an emoji puts it in the message at the cursor. Enter still sends</li>
-            </ul>
-          </li>
-          <li id="v1-3-41">
-            <header>
-              <span class="changelog-version">v1.3.41</span>
-              <h3>Public end-screen scoreboard</h3>
-            </header>
-            <ul>
-              <li>After an expedition ends, the scoreboard reads the same verified public board as the rest of the site</li>
-              <li>If that board has no rows, it says the board is empty. If the board cannot be loaded, it says so</li>
-            </ul>
-          </li>
-          <li id="v1-3-40">
-            <header>
-              <span class="changelog-version">v1.3.40</span>
-              <h3>Clearer chrome</h3>
-            </header>
-            <ul>
-              <li>Multiplayer, the lobby, and the leaderboard close with a round X. The title stays</li>
-              <li>Links under Download for Windows read About, New, History, Verify, then a GitHub icon, each on one line</li>
-              <li>The spectating line sits under the header on a blurred dark chip. The number is people watching, not the players or the host</li>
-            </ul>
-          </li>
-          <li id="v1-3-39">
-            <header>
-              <span class="changelog-version">v1.3.39</span>
-              <h3>Live multiplayer rooms</h3>
-            </header>
-            <ul>
-              <li>Hosting, joining, and watching open the room and keep the lobby, chat, and turns in sync</li>
-              <li>Ready and Start talk to the room. If the host is gone, the next player can take the room</li>
-              <li>A finished co-op run is sent in for a verified or rejected score, and the leaderboard shows verified rows</li>
-              <li>Chat history stays with the people still in the room</li>
-            </ul>
-          </li>
-          <li id="v1-3-37">
-            <header>
-              <span class="changelog-version">v1.3.37</span>
-              <h3>Verified scores</h3>
-            </header>
-            <ul>
-              <li>A finished run is replayed on the server. The number on the public board is the score that replay produced</li>
-              <li>A run that is too long to replay is refused. Shorter runs still count</li>
-              <li>A changed log, a run used twice, someone else's run, a co-op score from anyone but the host, and a run that finished too fast are still refused</li>
-            </ul>
-          </li>
-          <li id="v1-3-36">
-            <header>
-              <span class="changelog-version">v1.3.36</span>
-              <h3>Score submit checks</h3>
-            </header>
-            <ul>
-              <li>A co-op score submission is checked against the current host of that room</li>
-              <li>Knowing another player's run id does not throw that run away</li>
-              <li>Too many score submissions in an hour are refused, and the run stays as it was</li>
-            </ul>
-          </li>
-          <li id="v1-3-35">
-            <header>
-              <span class="changelog-version">v1.3.35</span>
-              <h3>Unknown finds and the aura switch</h3>
-            </header>
-            <ul>
-              <li>Picking up a potion or a scroll no longer tells you what it is. Drinking, reading, and an identify scroll still do. The shop still names what you buy</li>
-              <li>The floor bubble is only there in a multiplayer game, and it starts on. AURA: ON / AURA: OFF hides it. Off means creatures do not take that bubble's turn</li>
-              <li>A solo expedition has no bubble and no switch. Creatures still take their usual turn</li>
-            </ul>
-          </li>
-          <li id="v1-3-34">
-            <header>
-              <span class="changelog-version">v1.3.34</span>
-              <h3>Online co-op</h3>
-            </header>
-            <ul>
-              <li>Optional multiplayer: host or join a room, watch a game, and chat with the party</li>
-              <li>Solo play is the same expedition. Online menus say “Online unavailable” when the service cannot be reached</li>
-              <li>A verified leaderboard is ready for scores the server has replayed. Unverified runs stay off the board</li>
-            </ul>
-          </li>
-          <li id="v1-3-33">
-            <header>
-              <span class="changelog-version">v1.3.33</span>
-              <h3>Cooperation aura</h3>
-            </header>
-            <ul>
-              <li>A flat bubble follows you on the dungeon floor. It is 20 tiles wide and 10 tiles tall, centered on you with the extra tile to the east and north</li>
-              <li>The bubble is the ellipse of that rectangle. A creature on your floor is inside when its tile sits in the ellipse. The corners of the rectangle are outside it</li>
-              <li>When you take a turn, only creatures inside your bubble take a turn. Creatures outside stay put, and a creature on another floor never acts</li>
-              <li>Each creature acts once for the person who just moved</li>
-              <li>The bubble is a flat unlit shape. Balanced play stays evenly lit: no fog, no bloom, no shadow map, and no extra light</li>
-              <li>Town is unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-32">
-            <header>
-              <span class="changelog-version">v1.3.32</span>
-              <h3>Clearer caves</h3>
-            </header>
-            <ul>
-              <li>Hall floors and the rock around them use different tints on the same stone. The floor reads lighter than the wall</li>
-              <li>Deeper caves and the volcano use a warmer tint on that stone</li>
-              <li>Stairs, doors, and the town exit carry a small unlit mark. Gold and items sit a little brighter on the pictures they already use</li>
-              <li>A flat dark disc sits under you and under creatures, and you have a thin outline. It is not a cast shadow</li>
-              <li>The wall that drops in front of the camera keeps a shorter lip</li>
-              <li>Balanced play stays evenly lit: no fog when you zoom out, no bloom, and no shadow maps</li>
-            </ul>
-          </li>
-          <li id="v1-3-31">
-            <header>
-              <span class="changelog-version">v1.3.31</span>
-              <h3>Monster hover card</h3>
-            </header>
-            <ul>
-              <li>Hovering a creature you can already see opens a small card with its sprite, its name, and a short original note</li>
-              <li>Hidden creatures and mimics stay as they are: no card and no extra facts</li>
-              <li>Floor items keep the one-line ground label</li>
-              <li>Hit points stay off the card. The game does not reveal that number</li>
-            </ul>
-          </li>
-          <li id="v1-3-30">
-            <header>
-              <span class="changelog-version">v1.3.30</span>
-              <h3>Reachable caves</h3>
-            </header>
-            <ul>
-              <li>Every cave and volcano floor can be walked from where you enter. A room or hallway with no way in is joined by a door, or it is not built</li>
-              <li>Original chart floors keep their rooms. A sealed room gets a door into the cavern you can already travel</li>
-              <li>Stairs, monsters, and items go down after that, and only on tiles you can reach</li>
-              <li>Rare-item chances, combat, town, and teleport landings are unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-29">
-            <header>
-              <span class="changelog-version">v1.3.29</span>
-              <h3>Rare find rates</h3>
-            </header>
-            <ul>
-              <li>Brass lamp is rarer (5%). Slayer is 5 points rarer at every depth it can appear, and still starts on dungeon 10</li>
-              <li>Staff of power is 2 points rarer at every depth, and still starts on dungeon 8</li>
-              <li>Sword of slashing is 7.5%. Elven chain and the orb of enlightenment are 8.333%. Those are the closest steps on the 1–120 roll</li>
-              <li>Other rare items, caves, doors, combat, spells, and shops are unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-28">
-            <header>
-              <span class="changelog-version">v1.3.28</span>
-              <h3>Teleport landings</h3>
-            </header>
-            <ul>
-              <li>Teleport stays on the map. A scroll, spell, trap, or elevator never drops you outside the level</li>
-              <li>In town, you land in town. The square is not a cave, and the rock around it is not a floor</li>
-              <li>You arrive on open floor with a step back into the level. Rock, a closed door, and a walled-off pocket are skipped</li>
-              <li>A bad roll picks another open tile, or you stay put. It does not leave you in the wall</li>
-              <li>Caves, doors, combat, and rare-item chances are unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-27">
-            <header>
-              <span class="changelog-version">v1.3.27</span>
-              <h3>Reachable floors</h3>
-            </header>
-            <ul>
-              <li>Generated caves are kept only when you can walk the whole floor. A roll that traps rooms behind solid rock is discarded and rolled again</li>
-              <li>Stairs, monsters, and items go down after that, on tiles you can reach</li>
-              <li>Original chart floors are not redrawn. Their rock stays, and the stairs sit on the cavern you can travel</li>
-              <li>No extra tunnels or corridor doors. A treasure room still has one door, and only when it opens onto the maze</li>
-              <li>Combat, textures, and save timing are unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-26">
-            <header>
-              <span class="changelog-version">v1.3.26</span>
-              <h3>Original caves, doors, and rare finds</h3>
-            </header>
-            <ul>
-              <li>Floors are irregular Ularn labyrinths again — not a smoothed or more connected cave</li>
-              <li>The same weird door layouts every run were fixed canned maps. Those maps keep a door only where the original chart has one</li>
-              <li>Ordinary generated floors do not grow corridor doors. A treasure room has a single door in its wall</li>
-              <li>Rare artifacts use their original odds again. The brass lamp is unchanged</li>
-              <li>Combat, textures, and save timing are unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-25">
-            <header>
-              <span class="changelog-version">v1.3.25</span>
-              <h3>Honest expedition-ended actions</h3>
-            </header>
-            <ul>
-              <li>After death, only working end-screen actions remain — New expedition, and Enter while the scoreboard is still opening</li>
-              <li>No more dead Continue / Return to game / Esc buttons on a finished run</li>
-              <li>Ambient wall rats, labyrinth doors, textured floors, quieter saves, journal cap, and classic loot unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-24">
-            <header>
-              <span class="changelog-version">v1.3.24</span>
-              <h3>Quiet rats on the walls</h3>
-            </header>
-            <ul>
-              <li>Small ambient rats scurry along dungeon wall tops — you cannot fight, loot, or click them</li>
-              <li>Only a handful appear at a time; town stays still</li>
-              <li>Labyrinth doors, textured floors, quieter saves, journal cap, XP panel, and classic loot unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-23">
-            <header>
-              <span class="changelog-version">v1.3.23</span>
-              <h3>Stable long expeditions</h3>
-            </header>
-            <ul>
-              <li>Long runs no longer slow the browser from an ever-growing journal — history stays deep and scrollable with a soft cap</li>
-              <li>Known-floor walks skip redundant map hashing; log snapshots reuse between paints</li>
-              <li>Textured caves, quiet saves, labyrinth doors, XP panel, and north camera unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-22">
-            <header>
-              <span class="changelog-version">v1.3.22</span>
-              <h3>Textured floors, quieter saves</h3>
-            </header>
-            <ul>
-              <li>Cave floors show classic stone texture again under flat lighting (no more solid white ground)</li>
-              <li>Walking no longer writes the expedition to disk every step — Save, exit, or leaving the tab persists</li>
-              <li>Labyrinth doors, XP panel, north camera, and classic loot density unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-21">
-            <header>
-              <span class="changelog-version">v1.3.21</span>
-              <h3>Door throats and labyrinth floors</h3>
-            </header>
-            <ul>
-              <li>Corridor doors seal flush with connecting stone — no diagonal keypad squeeze-arounds</li>
-              <li>Closed doors block corner-cuts; open a door to pass</li>
-              <li>Dungeon floors stay classic Ularn caverns but read more like a labyrinth (less blank stone, less wide-open halls)</li>
-              <li>Stairs, town exit, flat caves, XP panel, and classic loot density unchanged</li>
-            </ul>
-          </li>
-          <li id="v1-3-20">
-            <header>
-              <span class="changelog-version">v1.3.20</span>
-              <h3>Smoother browser dungeon walking</h3>
-            </header>
-            <ul>
-              <li>Balanced graphics skips the shadow pass and tone-mapping cost that still hitch Chrome dungeon walks</li>
-              <li>Flat caves keep even lighting; stone floor maps restored in 1.3.22 after a temporary unmapped pass</li>
-              <li>Known floors reuse geometry and skip HUD/minimap thrash when only the adventurer moves</li>
-              <li>Dungeon walking is held to a town-relative frame budget in automated checks</li>
+              <li>The game is the 1.3.19 build again, the version that played best</li>
+              <li>Online rooms, multiplayer, accounts and the shared leaderboard are gone; Ularn is fully offline and scores stay on this device</li>
+              <li>Lemmings are as easy to hit as a kobold, and a floor never holds more than three, so they can no longer wall you in</li>
+              <li>The Windows link always serves the last completed build with its matching checksum</li>
             </ul>
           </li>
           <li id="v1-3-19">
@@ -1024,6 +262,17 @@
               <li>Gallery screenshots refreshed</li>
             </ul>
           </li>
+          <li id="v1-3-8">
+            <header>
+              <span class="changelog-version">v1.3.8</span>
+              <h3>Marketing redesign</h3>
+            </header>
+            <ul>
+              <li>Multi-page site: home, play, About field guide, and creator history</li>
+              <li>New cave/gem brand sigil for favicon and PWA icons</li>
+              <li>SEO metadata, sitemap, and structured data for public pages</li>
+            </ul>
+          </li>
         </ol>
       </section>
 
@@ -1031,7 +280,6 @@
         <p class="section-kicker">Earlier 1.3.x</p>
         <h2 id="earlier-title">Highlights from earlier builds.</h2>
         <ul class="changelog-earlier">
-          <li><strong>1.3.8</strong> — Multi-page site, brand sigil, and SEO metadata</li>
           <li><strong>1.3.7 / 1.3.6</strong> — Faster Balanced dungeon walking</li>
           <li><strong>1.3.5</strong> — Town plaza walls stay solid when walking past</li>
           <li><strong>1.3.4</strong> — Expedition journal keeps the full action history</li>
@@ -1039,7 +287,7 @@
           <li><strong>1.3.2</strong> — Dungeon floors are 57×20; symbol map shows the whole floor</li>
           <li><strong>1.3.1</strong> — Remaining / max spells shown above the adventurer stats</li>
         </ul>
-        <div class="cta-row cta-row--offset">
+        <div class="cta-row" style="margin-top: 1.5rem">
           <a
             class="button accent"
             href="https://github.com/helloivanco/ularn3d/releases"
@@ -1052,6 +300,22 @@
       </section>
     </main>
 
-    <site-footer page="changelog"></site-footer>
+    <footer class="site-footer wrap">
+      <a class="footer-brand" href="/">ULARN 3D</a>
+      <p class="footer-copy">
+        Free dungeon crawler.
+        <a href="/engine/LICENSE">License</a>.
+      </p>
+      <p class="footer-version">
+        <a href="/changelog/" aria-label="Ularn 3D version v__APP_VERSION__, see what’s new">v__APP_VERSION__</a>
+      </p>
+      <nav aria-label="Footer">
+        <a href="/play/">Play</a>
+        <a href="/about/">About</a>
+        <a href="/changelog/">What’s New</a>
+        <a href="https://github.com/helloivanco/ularn3d" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/helloivanco/ularn3d/releases" rel="noopener noreferrer">Releases</a>
+      </nav>
+    </footer>
   </body>
 </html>

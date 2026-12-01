@@ -1,14 +1,11 @@
-// Hosting adapter for the optional classic fallback. Scores use their own edition.
+// Hosting adapter for the optional classic fallback. No external score or replay service.
 ENABLE_RECORDING = false;
 ENABLE_RECORDING_REALTIME = false;
 initRB = updateRB = initFS = () => {};
 uploadStyle = () => true;
-cloudflareWriteHighScore = score => ularnScoreService.submit(score, "classic");
-getHighscores = () => ularnScoreService.highscores(ULARN, "classic");
-cloudflareLoadGame = async id => {
-  const score = await ularnScoreService.details(id, "classic");
-  return scoreDetailsText(score);
-};
+cloudflareWriteHighScore = async () => {};
+dbQueryHighScores = async (score, winners, losers) =>
+  showLocalScoreBoard(score, winners, losers, 0, "Local expedition records");
 
 // Preserve diagnostics without calling an uninstalled telemetry client.
 doRollbar = (severity, title, detail) => {

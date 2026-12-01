@@ -18,14 +18,14 @@
     <meta property="og:description" content="Eight classes. Twenty dungeon floors. Play this free turn-based roguelike in your browser, or take the Windows game offline." />
     <meta property="og:url" content="https://ularn-3d.vercel.app/play/" />
     <meta property="og:image" content="https://ularn-3d.vercel.app/social/ularn.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Ularn 3D torchlit cave room where a knight fights a skeleton beside a jackal, a chest, a potion, a sapphire and gold" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="1000" />
+    <meta property="og:image:alt" content="Ularn gameplay with an overhead town view, symbol map, inventory, and bottom adventure controls" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Play Ularn 3D — Free Online or Download for Windows" />
     <meta name="twitter:description" content="Explore 20 floors with eight classes in a free turn-based dungeon crawler. Play online or download for Windows." />
     <meta name="twitter:image" content="https://ularn-3d.vercel.app/social/ularn.png" />
-    <meta name="twitter:image:alt" content="Ularn 3D torchlit cave room where a knight fights a skeleton beside a jackal, a chest, a potion, a sapphire and gold" />
+    <meta name="twitter:image:alt" content="Ularn's overhead town, symbol map, inventory, and adventure controls" />
     <script type="application/ld+json">
 {
       "@context": "https://schema.org",
@@ -67,55 +67,23 @@
       }
 }
     </script>
-    <link rel="stylesheet" href="/site/components.css" />
     <script src="/site-runtime.js" defer></script>
   </head>
   <body>
     <main id="app">
       <div id="world" aria-label="Interactive 3D world"></div>
       <div class="vignette"></div>
-      <div id="fx-layer" aria-hidden="true">
-        <div id="hurt-vignette"></div>
-        <div id="floaters"></div>
-        <div id="nameplate" class="nameplate" hidden>
-          <span class="nameplate-name"></span>
-          <span class="nameplate-band" data-pips="0"><i></i><i></i><i></i><i></i></span>
-          <span class="nameplate-wound"></span>
-        </div>
-        <div id="transition-veil"></div>
-        <div id="death-veil" hidden></div>
-      </div>
-      <div id="feel-banner" class="feel-banner" role="status" aria-live="polite" hidden>
-        <span class="banner-eyebrow"></span><strong class="banner-title"></strong><span class="banner-line"></span><span class="banner-chips"></span>
-      </div>
-      <div id="depth-card" class="depth-card" role="status" aria-live="polite" hidden>
-        <span class="depth-region"></span><strong class="depth-title"></strong><span class="depth-line"></span>
-      </div>
-      <div id="notice-stack" aria-live="polite"></div>
-      <div class="entry-veil" aria-hidden="true"></div>
       <header class="topbar">
+        <a class="brand" href="/" aria-label="Ularn 3D home"
+          ><span class="brand-mark" data-icon="sigil"></span
+          ><span>ULARN 3D<small>THE CAVES BELOW</small></span></a
+        >
         <div id="location">
-          <span class="location-dot" aria-hidden="true"></span
-          ><span id="location-name"></span>
+          <span class="location-dot"></span
+          ><span id="location-name">THE ADVENTURE AWAITS</span>
         </div>
         <nav>
-          <a
-            id="about-game"
-            class="icon-button title-link web-only"
-            href="/about/"
-            aria-label="About"
-          >
-            <span data-icon="info"></span
-            ><span class="button-label">About</span></a
-          ><a
-            id="whats-new"
-            class="icon-button title-link web-only"
-            href="/changelog/"
-            aria-label="What’s New"
-          >
-            <span data-icon="notes"></span
-            ><span class="button-label">What’s New</span></a
-          ><button
+          <button
             id="sound"
             class="icon-button"
             aria-label="Enable sound"
@@ -138,84 +106,74 @@
           </button>
         </nav>
       </header>
-      <div class="entry-layout">
-      <section id="welcome" class="entry-shell" aria-labelledby="title">
-        <h1 id="title">
-          <a class="brand" href="/" aria-label="Ularn 3D home"
-            ><img src="/favicon.svg" width="64" height="64" alt=""
-          /></a>
-          <span class="title-copy"><span class="title-name">Ularn 3D</span><em>The caves below.</em></span>
-        </h1>
-        <div id="return-expedition" class="return-expedition" hidden>
-          <button type="button" id="continue" class="button primary" hidden>
-            <span class="continue-copy">Continue expedition<small id="continue-summary" hidden></small></span> <span data-icon="east"></span>
-          </button>
-        </div>
+      <section id="welcome" aria-labelledby="title">
+        <div class="eyebrow"><span></span> A CLASSIC REAWAKENED</div>
+        <h1 id="title">Ularn.<br /><em>The caves below.</em></h1>
+        <p class="intro">
+          A free, turn-based dungeon crawler. Eight classes. Twenty floors.
+          Play in your browser, or take the Windows game offline.
+        </p>
         <form id="start-form">
+          <div class="form-row">
+            <label
+              >YOUR NAME<input
+                id="hero-name"
+                name="name"
+                maxlength="24"
+                value="Adventurer"
+                autocomplete="off"
+                required /></label
+            ><label class="difficulty-label"
+              >DIFFICULTY<select id="difficulty">
+                <option value="0">0 · Classic</option>
+                <option value="1">1 · Dangerous</option>
+                <option value="3">3 · Merciless</option>
+                <option value="10">10 · Legendary</option>
+              </select></label
+            >
+          </div>
           <label class="field-label" id="class-label"
             >CHOOSE YOUR CALLING</label
           >
           <div id="classes" role="group" aria-labelledby="class-label"></div>
-          <p id="class-description" aria-live="polite" aria-atomic="true"></p>
-          <div class="form-row">
-            <label>YOUR NAME<input id="hero-name" class="field" name="name" maxlength="24" value="Adventurer" autocomplete="off" required /></label>
-            <label class="difficulty-label">DIFFICULTY<select id="difficulty" class="field">
-              <option value="0">0 · Classic</option><option value="1">1 · Dangerous</option>
-              <option value="3">3 · Merciless</option><option value="10">10 · Legendary</option>
-            </select></label>
-          </div>
-          <div class="entry-actions">
-            <button type="submit" class="button primary" id="begin">
-              Begin expedition <span data-icon="east"></span>
-            </button>
-            <button type="button" id="multiplayer" class="button secondary">Multiplayer</button>
-          </div>
+          <p id="class-description"></p>
+          <button type="submit" class="primary" id="begin">
+            Play in browser <span data-icon="northeast"></span>
+          </button>
+          <button type="button" id="continue" class="secondary" hidden>
+            Continue expedition <span data-icon="east"></span>
+          </button>
           <p id="save-notice" class="fine-print" hidden>
             A new expedition replaces your saved expedition.
           </p>
           <p id="start-error" role="alert"></p>
         </form>
-        <section id="weekly" class="weekly-card" aria-labelledby="weekly-title" hidden>
-          <div class="weekly-copy">
-            <div class="weekly-head"><span class="weekly-icon" data-icon="hourglass" aria-hidden="true"></span><h2 id="weekly-title">Weekly challenge</h2></div>
-            <p><span id="weekly-rules"></span> <span id="weekly-status"></span></p>
-          </div>
-          <div class="weekly-actions">
-            <button type="button" id="weekly-start" class="button primary">Play</button>
-            <button type="button" id="weekly-board" class="button secondary">Board</button>
-          </div>
-        </section>
         <div class="play-options web-only">
-          <a id="download-windows" class="windows-download" href="/downloads/Ularn.windows.exe" aria-label="Download Ularn 3D for Windows">
-            <span class="download-icon" data-icon="take" aria-hidden="true"></span>
-            <span class="download-copy"><strong>Download for Windows</strong><small><span id="windows-download-version" hidden></span>Portable · 64-bit · Offline play</small></span>
-            <span class="download-arrow" aria-hidden="true">↓</span>
+          <a id="download-windows" class="windows-download" href="/downloads/Ularn.windows.exe" aria-label="Download Ularn 3D for Windows, version __APP_VERSION__">
+            <span data-icon="take" aria-hidden="true"></span><span>Download for Windows <small>v__APP_VERSION__ · Free · 64-bit · Offline .exe</small></span><span aria-hidden="true">↗</span>
           </a>
-          <div class="site-links">
-            <a class="text-link" href="/about/#verify-download">Verify download</a>
-            <a class="github-link text-link" href="https://github.com/helloivanco/ularn3d" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.56 9.56 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg><span class="github-word">GitHub</span></a>
-          </div>
+          <div class="site-links"><a id="about-game" href="/about/">About &amp; controls</a><a href="/changelog/">What’s new</a><a href="/about/#history">History &amp; creators</a><a href="https://github.com/helloivanco/ularn3d" rel="noopener noreferrer">GitHub</a><a href="/downloads/SHA256SUMS.txt">Verify download</a><a href="/">Site home</a></div>
         </div>
+        <div class="welcome-note">
+          <span data-icon="hourglass"></span> Time moves only when you do.
+        </div>
+        <p class="site-version" aria-label="Ularn 3D version">v__APP_VERSION__</p>
       </section>
-      <aside id="records" class="records-card panel" aria-labelledby="records-title" hidden>
-        <div class="eyebrow" id="records-title">YOUR RECORDS</div>
-        <dl id="records-stats"></dl>
-        <p id="records-last"></p>
-        <button type="button" id="records-bestiary" class="text-link">Bestiary <span id="records-bestiary-count"></span></button>
-      </aside>
+      <div class="scene-caption" id="scene-caption">
+        <span>01 / THE SURFACE</span>
+        <h2>A quiet town.<br />A world beneath.</h2>
+        <p>15 dungeon floors · 5 volcanic depths · One chance</p>
       </div>
       <div id="hud" hidden>
-        <div class="map-stack">
         <aside class="map-panel panel">
           <div class="panel-heading">
             <span>CHARTED TERRITORY</span><span id="map-depth">SURFACE</span>
-            <button id="map-expand" type="button" aria-label="Expand explored map" aria-controls="map-dialog" aria-expanded="false">Expand ↗</button>
           </div>
           <canvas
             id="minimap"
             width="684"
             height="240"
-            aria-label="Map of the whole floor: explored tiles, a gold dot for you, and arrows toward the stairs found, green up and red down"
+            aria-label="Symbol map of the entire explored floor; @ marks your position"
           ></canvas>
           <div id="town-travel">
             <select id="destination" aria-label="Travel to town landmark">
@@ -226,9 +184,13 @@
         <aside id="inventory-panel" class="panel" aria-label="Pinned inventory">
           <div class="panel-heading"><span>INVENTORY</span><span id="inventory-count"></span></div>
           <div id="inventory-list"></div>
-          <div class="inventory-help">Click an item to use it · Hide with <kbd>F3</kbd></div>
+          <div class="inventory-help">Manage items with <kbd>i</kbd> · Hide with <kbd>F3</kbd></div>
         </aside>
-        <div id="item-menu" class="item-menu" role="menu" hidden></div>
+        <aside id="effects-panel" aria-label="Active effects" hidden>
+          <div class="panel-heading">ACTIVE EFFECTS</div>
+          <div id="effects"></div>
+        </aside>
+        <div id="tile-label" hidden></div>
         <div class="camera-tools">
           <button
             id="rotate-left"
@@ -254,21 +216,6 @@
             <span data-icon="minus"></span>
           </button>
         </div>
-        </div>
-        <aside id="effects-panel" aria-label="Active effects" hidden>
-          <div class="panel-heading">ACTIVE EFFECTS</div>
-          <div id="effects"></div>
-        </aside>
-        <div id="tile-label" hidden></div>
-        <div id="monster-card" class="monster-card" hidden>
-          <img class="monster-card-art" alt="" width="64" height="84" />
-          <div class="monster-card-copy">
-            <strong class="monster-card-name"></strong>
-            <p class="monster-card-desc"></p>
-          </div>
-        </div>
-        <div id="party-hud" class="party-hud" hidden aria-label="Party"></div>
-        <div id="turn-strip" class="turn-strip" hidden aria-label="Turn order"></div>
         <div class="adventure-bar panel" aria-label="Adventure controls">
         <aside class="hero-panel panel">
           <div class="hero-heading">
@@ -282,7 +229,7 @@
           <div class="vital-pair"><div class="vital"><div class="meter-label">
             <span>VITALITY</span><strong id="health-text"></strong>
           </div>
-          <div class="meter health"><i class="ghost" id="health-ghost"></i><i id="health-bar"></i></div></div><div class="vital">
+          <div class="meter health"><i id="health-bar"></i></div></div><div class="vital">
           <div class="meter-label">
             <span>SPELL POWER</span><strong id="mana-text"></strong>
           </div>
@@ -295,15 +242,12 @@
         </aside>
         <div id="info-boxes">
           <div id="stat-box">
-            <div id="spell-count" aria-label="Spells remaining"><span>SPELLS</span> <b id="spell-count-value">0/0</b></div>
+            <div id="spell-count" aria-label="Spells remaining">Spells : <b id="spell-count-value">0/0</b></div>
             <div id="attributes" aria-label="Character attributes"></div>
           </div>
           <div id="xp-box" aria-label="Experience progression">
-            <div class="xp-heading">
-              <div id="xp-title" aria-label="Experience title"></div>
-              <div id="xp-count" aria-label="Experience toward next level"><b id="xp-count-value">0/10</b> <span>XP</span></div>
-            </div>
-            <div class="meter xp"><i id="xp-bar"></i></div>
+            <div id="xp-count" aria-label="Experience toward next level">Exp : <b id="xp-count-value">0/10</b></div>
+            <div id="xp-title" aria-label="Experience title"></div>
           </div>
         </div>
         <section class="journal">
@@ -326,8 +270,8 @@
             <span data-icon="chest"></span>Open<kbd>o</kbd></button
           ><button data-key="t">
             <span data-icon="take"></span>Take<kbd>t</kbd></button
-          ><button id="explore" data-key="X" title="Auto explore until something needs your attention (X)">
-            <span data-icon="compass"></span>Explore<kbd>X</kbd></button
+          ><button data-key=".">
+            <span data-icon="hourglass"></span>Wait<kbd>·</kbd></button
           ><button id="auto-loot" aria-pressed="true" title="Toggle auto-loot (F2). Gold is always collected."><span data-icon="take"></span><span class="button-label">Auto-loot on</span><kbd>F2</kbd></button
           ><button id="inventory-pin" aria-pressed="true" title="Toggle pinned inventory (F3)"><span data-icon="backpack"></span><span class="button-label">Pin inventory</span><kbd>F3</kbd></button
           ><button id="save"><span data-icon="save"></span>Save</button>
@@ -358,9 +302,8 @@
         </div>
         <div class="run-clock" title="Time remaining"><span data-icon="hourglass"></span><strong id="time-left">400</strong> mobuls</div>
         </div>
-        <div id="next-step" class="next-step" role="group" aria-label="Next step" hidden></div>
         <div class="bottom-hint">
-          Arrow keys to move <span>·</span> X to explore <span>·</span> Click a tile to travel
+          Arrow keys to move <span>·</span> Click a tile to travel
           <span>·</span> Drag to orbit / scroll to zoom
         </div>
       </div>
@@ -373,17 +316,6 @@
         </div>
         <div id="ACTIONS" class="native-buttons"></div>
         <div id="KEYBOARD" class="native-buttons"></div>
-        <div id="direction-pick" class="direction-pick" role="group" aria-label="Choose a direction" hidden>
-          <button data-key="y" aria-label="Northwest">↖</button
-          ><button data-key="k" aria-label="North">↑</button
-          ><button data-key="u" aria-label="Northeast">↗</button
-          ><button data-key="h" aria-label="West">←</button
-          ><span aria-hidden="true"></span
-          ><button data-key="l" aria-label="East">→</button
-          ><button data-key="b" aria-label="Southwest">↙</button
-          ><button data-key="j" aria-label="South">↓</button
-          ><button data-key="n" aria-label="Southeast">↘</button>
-        </div>
       </div>
       <section
         id="engine-modal"
@@ -398,50 +330,17 @@
               Esc <span data-icon="close"></span>
             </button>
           </div>
-          <div id="scoreboard-controls" class="terminal-footer" hidden>
-            <button id="global-scores" aria-pressed="true">Global scores</button>
-            <button id="local-scores" aria-pressed="false">Local records</button>
-          </div>
-          <p id="score-sync-status" role="status" hidden></p>
-          <section id="run-recap" class="run-recap" hidden aria-labelledby="recap-title" tabindex="-1">
-            <div class="recap-head">
-              <img id="recap-portrait" class="recap-portrait" alt="" width="80" height="96" />
-              <div>
-                <div class="eyebrow" id="recap-eyebrow">YOU HAVE FALLEN</div>
-                <h2 id="recap-title"></h2>
-                <p id="recap-line"></p>
-              </div>
-            </div>
-            <dl class="recap-stats" id="recap-stats"></dl>
-            <div class="recap-chips" id="recap-chips"></div>
-            <p class="recap-rank" id="recap-rank"></p>
-          </section>
-          <div class="terminal-scroll"><pre id="LARN" tabindex="-1"></pre><pre id="score-details" hidden aria-live="polite"></pre></div>
+          <div class="terminal-scroll"><pre id="LARN" tabindex="-1"></pre></div>
           <div class="terminal-footer">
-            <button id="try-again" class="primary-action" hidden>
-              Try again <kbd>R</kbd></button
-            ><button data-key="space">Continue / next page</button
+            <button data-key="space">Continue / next page</button
             ><button data-key="return">Enter ↵</button
-            ><button data-key="escape">Return to expedition</button
-            ><button id="open-bestiary-recap" class="recap-only" hidden>Bestiary</button
+            ><button data-key="escape">Return to game</button
             ><button id="new-after-death" hidden>
-              Change calling <kbd>C</kbd>
+              New expedition <span data-icon="northeast"></span>
             </button>
           </div>
         </div>
       </section>
-      <dialog id="map-dialog" class="panel dialog" aria-labelledby="expanded-map-title">
-        <div class="expanded-map-heading">
-          <div><div class="eyebrow">CHARTED TERRITORY</div><h2 id="expanded-map-title">Plan your route.</h2></div>
-          <button class="close-dialog" aria-label="Close explored map">Close <span data-icon="close"></span></button>
-        </div>
-        <p>Choose an explored tile to travel. Drag to pan; scroll or use the buttons to zoom.</p>
-        <div class="map-toolbar">
-          <button id="map-zoom-out" aria-label="Zoom map out">−</button><button id="map-zoom-in" aria-label="Zoom map in">+</button>
-          <button id="map-fit">Whole floor</button><button id="map-center">Find me @</button>
-        </div>
-        <div id="map-viewport"><canvas id="expanded-map" width="1072" height="272" aria-label="Expanded symbol map of explored tiles; select a known tile to travel"></canvas></div>
-      </dialog>
       <dialog id="guide-dialog" class="panel dialog">
         <button class="close-dialog" aria-label="Close field guide">
           <span data-icon="close"></span>
@@ -458,9 +357,8 @@
             <h3>Explore & fight</h3>
             <p>
               Arrow keys or the direction pad move you. Step into a creature to
-              attack. <kbd>X</kbd> or Explore charts the floor until a creature
-              or something new needs you. Click a known tile to travel; travel
-              stops at danger. Time advances with actions, not while you think.
+              attack. Click a known tile to travel; travel stops at danger. Time
+              advances with actions, not while you think.
             </p>
           </section>
           <section>
@@ -468,8 +366,7 @@
             <p>
               Stand on a landmark and use its contextual button.
               <kbd>E</kbd> enters buildings, <kbd>&gt;</kbd> descends, and
-              <kbd>&lt;</kbd> ascends. Away from stairs you have seen, the same
-              keys walk you there. Use <kbd>o</kbd> to open doors and
+              <kbd>&lt;</kbd> ascends. Use <kbd>o</kbd> to open doors and
               chests.
             </p>
           </section>
@@ -500,22 +397,10 @@
               pins your inventory. The town’s stores, bank, and college can help.
             </p>
           </section>
-          <section id="guide-controller">
-            <h3>Controller</h3>
-            <p>
-              The stick or d-pad moves and attacks. <kbd>A</kbd> takes the
-              next step shown above your controls, <kbd>X</kbd> explores,
-              <kbd>Y</kbd> opens your pack, <kbd>B</kbd> cancels, and the
-              left stick button waits a turn. Bumpers turn the camera,
-              triggers zoom, View opens the map and Menu pauses. In menus the
-              d-pad moves between buttons and <kbd>A</kbd> chooses.
-            </p>
-          </section>
           <section>
             <h3>Survive</h3>
             <p>
-              Wait a turn with <kbd>.</kbd>, or rest with <kbd>M</kbd> until
-              you recover; a creature in sight wakes you. Your expedition saves
+              Wait with <kbd>.</kbd> to recover slowly. Your expedition saves
               automatically between actions. Death ends the expedition.
               Reloading restores your last saved turn, not a new life.
             </p>
@@ -537,13 +422,6 @@
           <a href="/engine/LICENSE" target="_blank">License</a>.
         </div>
       </dialog>
-      <dialog id="weekly-dialog" class="panel dialog online-dialog" aria-labelledby="weekly-board-title">
-        <form method="dialog">
-          <header><h2 id="weekly-board-title">Weekly board</h2><button type="submit" class="dialog-x" aria-label="Close weekly board"><span data-icon="close"></span></button></header>
-          <p id="weekly-board-note" class="weekly-board-note" role="status"></p>
-          <ol id="weekly-board-list" class="board-list weekly-board-list"></ol>
-        </form>
-      </dialog>
       <dialog id="pause-dialog" class="panel dialog compact">
         <button class="close-dialog" aria-label="Close menu">
           <span data-icon="close"></span>
@@ -551,65 +429,26 @@
         <div class="eyebrow">TAKE A BREATH</div>
         <h2>Your adventure waits.</h2>
         <p>This is a turn-based world. Nothing moves while you take a break.</p>
-        <button id="resume-game" class="button primary">
+        <button id="resume-game" class="primary">
           Return to expedition <span data-icon="east"></span></button
-        ><button id="save-exit" class="button secondary">Save & return to title</button
-        ><button id="original-help" class="button secondary">
+        ><button id="save-exit" class="secondary">Save & return to title</button
+        ><button id="original-help" class="secondary">
           Original game manual
-        </button><button id="view-scores" class="button secondary">Scoreboard</button
-        ><button id="open-bestiary" class="button secondary">Bestiary</button>
+        </button>
         <label class="quality-setting" for="graphics-quality"
           >Graphics
-          <select id="graphics-quality" class="field">
-            <option value="auto">Auto · smooth adaptive graphics</option>
+          <select id="graphics-quality">
             <option value="cinematic">Cinematic · bloom & detail</option>
             <option value="balanced">Balanced · lighter rendering</option>
           </select>
         </label>
-        <fieldset class="audio-settings">
-          <legend>Sound &amp; music</legend>
-          <label class="audio-enable"><input id="audio-enabled" type="checkbox" /> Enable audio</label>
-          <label for="music-volume">Music <output id="music-volume-text">55%</output></label>
-          <input id="music-volume" type="range" min="0" max="100" value="55" aria-label="Music volume" />
-          <label for="effects-volume">Effects <output id="effects-volume-text">80%</output></label>
-          <input id="effects-volume" type="range" min="0" max="100" value="80" aria-label="Effects volume" />
-          <p id="audio-track" class="audio-track">The Caves Below</p>
-          <p id="audio-status" role="status" aria-live="polite"></p>
-        </fieldset>
-        <fieldset class="feel-settings">
-          <legend>Feel &amp; accessibility</legend>
-          <label for="feel-shake">Screen shake <output id="feel-shake-text">70%</output></label>
-          <input id="feel-shake" type="range" min="0" max="100" value="70" aria-label="Screen shake" />
-          <label class="check"><input id="feel-numbers" type="checkbox" checked /> Damage numbers</label>
-          <label class="check"><input id="feel-health" type="checkbox" checked /> Enemy wound bars</label>
-          <label class="check"><input id="feel-flashes" type="checkbox" /> Reduce flashing</label>
-          <label class="motion-setting" for="feel-motion">Motion
-            <select id="feel-motion" class="field">
-              <option value="system">Match system setting</option>
-              <option value="full">Full motion</option>
-              <option value="reduced">Reduced motion</option>
-            </select>
-          </label>
-        </fieldset>
         <p id="pause-status" role="status"></p>
-      </dialog>
-      <dialog id="bestiary-dialog" class="panel dialog bestiary" aria-labelledby="bestiary-title">
-        <div class="bestiary-heading">
-          <div><div class="eyebrow">CREATURES OF THE CAVES</div><h2 id="bestiary-title">Bestiary</h2><p id="bestiary-progress"></p></div>
-          <button class="close-dialog" aria-label="Close bestiary"><span data-icon="close"></span></button>
-        </div>
-        <div class="bestiary-tabs" role="tablist" aria-label="Filter creatures">
-          <button role="tab" data-filter="all" aria-selected="true">All</button
-          ><button role="tab" data-filter="seen" aria-selected="false">Seen</button
-          ><button role="tab" data-filter="slain" aria-selected="false">Slain</button>
-        </div>
-        <div id="bestiary-grid" class="bestiary-grid" role="list"></div>
       </dialog>
       <div id="graphics-status" role="alert" class="panel" hidden>
         Graphics paused. Waiting for your browser to restore the 3D view.<br /><small
           >Your expedition has been saved when possible. Reload if this message
           persists.</small
-        ><button class="button secondary" onclick="location.reload()">
+        ><button class="secondary" onclick="location.reload()">
           Reload game
         </button>
       </div>
@@ -629,7 +468,6 @@
     <script src="/engine/lib/lz-string.min.js"></script>
     <script src="/engine/lib/mousetrap.min.js"></script>
     <script src="/engine/lib/diff_match_patch.js"></script>
-    <script src="/engine/score-config.js"></script>
     <script src="/engine/game.js"></script>
     <script type="module" src="/src/main.js"></script>
   </body>

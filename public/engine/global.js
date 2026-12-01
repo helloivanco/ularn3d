@@ -57,19 +57,6 @@ function canMove(x, y) {
   return (!item.matches(OWALL) && !item.matches(OCLOSEDDOOR) && !monsterAt(x, y));
 }
 
-/*
- * Diagonal keypad moves (1/3/7/9) must not squeeze past a closed door.
- * Keep in sync with src/door-throat.js → diagonalSqueezesPastClosedDoor.
- */
-function closedDoorBlocksDiagonal(fx, fy, tx, ty) {
-  const dx = tx - fx;
-  const dy = ty - fy;
-  if (dx === 0 || dy === 0) return false;
-  const sideA = itemAt(fx + dx, fy);
-  const sideB = itemAt(fx, fy + dy);
-  return !!(sideA && sideA.matches(OCLOSEDDOOR)) || !!(sideB && sideB.matches(OCLOSEDDOOR));
-}
-
 
 
 /*
@@ -446,24 +433,34 @@ function makemonst(lev) {
     lev = 12;
   }
 
-  if (lev < 5) {
-    x = monstlevel[lev - 1];
-    if (x == 0) x = 1;
-    tmp = rnd(x);
-  } else {
-    x = monstlevel[lev - 1] - monstlevel[lev - 4];
-    if (x == 0) x = 1;
-    tmp = rnd(x) + monstlevel[lev - 4];
-  }
+  const roll = () => {
+    let pick;
+    if (lev < 5) {
+      x = monstlevel[lev - 1];
+      if (x == 0) x = 1;
+      pick = rnd(x);
+    } else {
+      x = monstlevel[lev - 1] - monstlevel[lev - 4];
+      if (x == 0) x = 1;
+      pick = rnd(x) + monstlevel[lev - 4];
+    }
 
-  while (isGenocided(tmp) && tmp < monsterlist.length - 1)
-    tmp++; /* genocided? */
+    while (isGenocided(pick) && pick < monsterlist.length - 1)
+      pick++; /* genocided? */
+    return pick;
+  };
+  tmp = roll();
 
-  /* 2% lemming injection. The old 10% roll packed floors with them. */
   if (ULARN && level < MAXLEVEL) {
-    if (rnd(100) <= 2) {
+    if (rnd(100) < 10) {
       tmp = LEMMING;
     }
+  }
+
+  /* Ularn 3D: a floor at its lemming cap gets another creature of this depth. */
+  if (ULARN && tmp == LEMMING && !lemmingRoom()) {
+    for (let tries = 0; tmp == LEMMING && tries < 20; tries++) tmp = roll();
+    if (tmp == LEMMING) tmp = GNOME;
   }
 
   return (tmp);
@@ -584,7 +581,6 @@ function revealLevel() {
 
 
 async function nap(time) {
-  if (ENGINE_HOST && ENGINE_HOST.skipDelay) return;
   if (NONAP) time = 10;
   return new Promise(resolve => {
     setTimeout(() => { resolve('resolved'); }, time);

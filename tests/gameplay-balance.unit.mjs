@@ -21,107 +21,15 @@ test("giant centipede and ant strength drain is 20%", () => {
   assert.match(monster, /stung you! You feel weaker/);
 });
 
-const readConst = (name) => {
-  const match = create.match(new RegExp(`const ${name} = (\\d+)`));
-  assert.ok(match, `${name} is missing`);
-  return Number(match[1]);
-};
-
-/* rnd(n) is 1..n, so rnd(sides) < under succeeds (under - 1) times. */
-const underPercent = (under, sides) => ((under - 1) / sides) * 100;
-
-/* rnd(100) > (gate - (depth - 10)) succeeds once per point below 100. */
-const depthPercent = (gate, depth) => {
-  const threshold = gate - (depth - 10);
-  let hits = 0;
-  for (let roll = 1; roll <= 100; roll++) if (roll > threshold) hits++;
-  return hits;
-};
-
-test("brass lamp is 6/120 (5%), not the previous threshold of 10", () => {
-  assert.equal(readConst("ULARN_BRASS_LAMP_UNDER"), 7);
-  assert.equal(underPercent(readConst("ULARN_BRASS_LAMP_UNDER"), 120), 5);
-  assert.match(create, /OBRASSLAMP,\s+player\.LAMP,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_BRASS_LAMP_UNDER/);
+test("brass lamp spawn chance is slightly higher than classic", () => {
+  assert.match(create, /OBRASSLAMP[\s\S]*rnd\(120\) < 10/);
 });
 
-test("rare artifacts keep threshold 8 except the six named 1.3.29 rates", () => {
-  assert.equal(readConst("ULARN_ARTIFACT_SIDES"), 120);
-  assert.equal(readConst("ULARN_ARTIFACT_UNDER"), 8);
-  assert.equal(readConst("ULARN_SLASHING_UNDER"), 10);
-  assert.equal(readConst("ULARN_ELVEN_CHAIN_UNDER"), 11);
-  assert.equal(readConst("ULARN_ORB_UNDER"), 11);
-  assert.equal(readConst("ULARN_SLAYER_GATE"), 90);
-  assert.equal(readConst("ULARN_STAFF_GATE"), 87);
-  assert.match(create, /OSWORDofSLASHING,\s+player\.SLASH,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_SLASHING_UNDER/);
-  assert.match(create, /OELVENCHAIN,\s+player\.ELVEN,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ELVEN_CHAIN_UNDER/);
-  assert.match(create, /OORB,\s+player\.ORB,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ORB_UNDER/);
-  assert.match(create, /OSLAYER,\s+player\.SLAY,\s+!created && depth >= 10 && rnd\(100\) > \(ULARN_SLAYER_GATE - \(depth - 10\)\)/);
-  assert.match(create, /OPSTAFF,\s+player\.STAFF,\s+!created && depth >= 8 && rnd\(100\) > \(ULARN_STAFF_GATE - \(depth - 10\)\)/);
-  for (const line of [
-    /OWWAND,\s+player\.WAND,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OORBOFDRAGON,\s+player\.SLAYING,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OSPIRITSCARAB,\s+player\.NEGATESPIRIT,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OCUBEofUNDEAD,\s+player\.CUBEofUNDEAD,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /ONOTHEFT,\s+player\.NOTHEFT,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OHAMMER,\s+player\.BESSMANN,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OSPHTALISMAN,\s+player\.TALISMAN,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OHANDofFEAR,\s+player\.HAND,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OVORPAL,\s+player\.VORPAL,\s+!created && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-    /OLIFEPRESERVER,\s+player\.PRESERVER,\s+!created && depth >= 5 && rnd\(ULARN_ARTIFACT_SIDES\) < ULARN_ARTIFACT_UNDER/,
-  ]) {
-    assert.match(create, line);
-  }
-  assert.doesNotMatch(create, /rnd\(120\) < 1[123]/);
-  assert.doesNotMatch(create, /82 - \(depth - 10\)/);
-  assert.doesNotMatch(create, /OPSTAFF[\s\S]{0,160}ULARN_SLAYER_GATE/);
-});
-
-test("named rare-item rolls match the 1.3.29 discrete table", (t) => {
-  const sides = readConst("ULARN_ARTIFACT_SIDES");
-  const rows = [
-    ["Brass Lamp", 7.5, -2.5, underPercent(readConst("ULARN_BRASS_LAMP_UNDER"), sides)],
-    ["Sword of Slashing", 5.833333, 1.5, underPercent(readConst("ULARN_SLASHING_UNDER"), sides)],
-    ["Elven Chain", 5.833333, 2.3, underPercent(readConst("ULARN_ELVEN_CHAIN_UNDER"), sides)],
-    ["Orb of Enlightenment", 5.833333, 2.4, underPercent(readConst("ULARN_ORB_UNDER"), sides)],
-  ];
-  const slayerGate = readConst("ULARN_SLAYER_GATE");
-  const staffGate = readConst("ULARN_STAFF_GATE");
-  const depthName = (depth) => (depth <= 15 ? `D${depth}` : `V${depth - 15}`);
-  for (let depth = 10; depth <= 20; depth++) {
-    rows.push([
-      `Slayer ${depthName(depth)}`,
-      15 + (depth - 10),
-      -5,
-      depthPercent(slayerGate, depth),
-    ]);
-  }
-  for (let depth = 8; depth <= 20; depth++) {
-    rows.push([
-      `Staff ${depthName(depth)}`,
-      13 + (depth - 8),
-      -2,
-      depthPercent(staffGate, depth),
-    ]);
-  }
-
-  assert.equal(rows[0][3], 5);
-  assert.equal(rows[1][3], 7.5);
-  assert.equal(rows[2][3], (10 / 120) * 100);
-  assert.equal(rows[3][3], (10 / 120) * 100);
-  /* Exact 7.333%, 8.133%, and 8.233% are not on a 1–120 roll. */
-  assert.notEqual(rows[1][3], 7.333333);
-  assert.ok(Math.abs(rows[1][3] - (rows[1][1] + rows[1][2])) < Math.abs((8 / 120) * 100 - (rows[1][1] + rows[1][2])));
-  assert.ok(Math.abs(rows[2][3] - (rows[2][1] + rows[2][2])) < Math.abs((9 / 120) * 100 - (rows[2][1] + rows[2][2])));
-  assert.ok(Math.abs(rows[3][3] - (rows[3][1] + rows[3][2])) < Math.abs((9 / 120) * 100 - (rows[3][1] + rows[3][2])));
-
-  for (const [label, oldPct, delta, actual] of rows) {
-    if (label.startsWith("Slayer") || label.startsWith("Staff")) {
-      assert.equal(actual, oldPct + delta, label);
-    }
-    t.diagnostic(
-      `${label.padEnd(22)} old ${oldPct.toFixed(3)}%  change ${delta.toFixed(3)}  new ${actual.toFixed(3)}%`,
-    );
-  }
+test("special weapons have independent slight find-rate boosts", () => {
+  assert.match(create, /OSWORDofSLASHING[\s\S]*rnd\(120\) < 11/);
+  assert.match(create, /OHAMMER[\s\S]*rnd\(120\) < 13/);
+  assert.match(create, /OVORPAL[\s\S]*rnd\(120\) < 10/);
+  assert.match(create, /OSLAYER[\s\S]*rnd\(100\) > \(82 -/);
 });
 
 test("loot goblin flees, despawns, and drops equal-chance loot", () => {
@@ -136,18 +44,16 @@ test("loot goblin flees, despawns, and drops equal-chance loot", () => {
   assert.match(create, /fillmonst\(LOOTGOBLIN/);
 });
 
-test("canned mazes are fitted original Ularn maps on the 57x20 grid", () => {
+test("canned mazes are 57x20 maze-like with classic 1% treasure maps", () => {
   const mazesSrc = readFileSync("public/engine/mazes.js", "utf8");
-  assert.match(mazesSrc, /const TREASURE_MAZES = \[\]/);
-  assert.match(mazesSrc, /const ULARN_MAZES = \[\]/);
+  assert.match(mazesSrc, /const TREASURE_MAZES/);
+  assert.match(create, /rnd\(100\) === 1/);
   assert.match(create, /function eat\(/);
   assert.match(create, /eat\(1, 1\)/);
   assert.match(create, /function ensureLevelStairs/);
   assert.match(create, /function createDepthLoot/);
-  assert.match(create, /noteDoor\(x, y, "canned"\)/);
   assert.doesNotMatch(create, /function buildRoomCorridorMaze/);
   assert.doesNotMatch(create, /function placeRareTreasureRoom/);
-  assert.doesNotMatch(create, /function sculptLabyrinthDensity/);
   const vm = require("node:vm");
   const sandbox = {};
   vm.runInNewContext(
@@ -155,10 +61,44 @@ test("canned mazes are fitted original Ularn maps on the 57x20 grid", () => {
       "\nthis.ULARN=ULARN_MAZES;this.TREASURE=TREASURE_MAZES;this.COMMON=COMMON_MAZES;",
     sandbox,
   );
-  assert.equal(sandbox.ULARN.length, 0);
-  assert.equal(sandbox.TREASURE.length, 0);
-  assert.equal(sandbox.COMMON.length, 21);
+  assert.ok(sandbox.ULARN.length >= 100, `expected 100+ ularn maps, got ${sandbox.ULARN.length}`);
+  assert.ok(sandbox.TREASURE.length >= 1);
+  assert.ok(sandbox.ULARN.every((m) => m.length === 57 * 20));
+  assert.ok(sandbox.TREASURE.every((m) => m.length === 57 * 20));
   assert.ok(sandbox.COMMON.every((m) => m.length === 57 * 20));
+
+  const W = 57;
+  const H = 20;
+  const orphanDoors = (m) => {
+    let bad = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (m[y * W + x] !== "D") continue;
+        const floor = (xx, yy) => {
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) return false;
+          const c = m[yy * W + xx];
+          return c !== "#" && c !== "D";
+        };
+        if (!(floor(x - 1, y) && floor(x + 1, y)) && !(floor(x, y - 1) && floor(x, y + 1)))
+          bad++;
+      }
+    }
+    return bad;
+  };
+  for (const m of [...sandbox.COMMON, ...sandbox.ULARN.slice(0, 20), ...sandbox.TREASURE]) {
+    assert.equal(orphanDoors(m), 0, "doors must connect floor tiles");
+    const walls = (m.match(/#/g) || []).length;
+    const open = m.length - walls;
+    assert.ok(open >= 300 && open <= 700, `open cells out of range: ${open}`);
+    const dash = m.split("-").length - 1;
+    assert.ok(dash <= 8, `too many canned loot markers: ${dash}`);
+  }
+  /* Treasure floors: more gold markers than item markers. */
+  for (const m of sandbox.TREASURE) {
+    const gold = m.split("$").length - 1;
+    const loot = m.split("-").length - 1;
+    assert.ok(gold > loot, `treasure map should favor gold (${gold} vs ${loot})`);
+  }
 });
 
 test("adventurer name is remembered across sessions", () => {
@@ -168,9 +108,9 @@ test("adventurer name is remembered across sessions", () => {
 });
 
 test("makeobject keeps classic potion/scroll/gold counts", () => {
-  assert.match(create, /for \(i = 0; i < \(rnd\(4\) \+ 3\) \* coopScale\(\); i\+\+\)/);
-  assert.match(create, /for \(i = 0; i < \(rnd\(5\) \+ 3\) \* coopScale\(\); i\+\+\)/);
-  assert.match(create, /for \(i = 0; i < \(rnd\(12\) \+ 11\) \* coopScale\(\); i\+\+\)/);
+  assert.match(create, /for \(i = 0; i < rnd\(4\) \+ 3; i\+\+\)/);
+  assert.match(create, /for \(i = 0; i < rnd\(5\) \+ 3; i\+\+\)/);
+  assert.match(create, /for \(i = 0; i < rnd\(12\) \+ 11; i\+\+\)/);
 });
 
 test("town portal from town consumes the portal pair", () => {
@@ -206,13 +146,14 @@ test("potion and scroll duration effects still accumulate", () => {
 });
 
 test("undiscovered potions share one art path", () => {
-  assert.match(itemArt, /UNKNOWN_POTION_ART = "\/art\/items\/potion-unknown\.webp"/);
+  assert.match(itemArt, /UNKNOWN_POTION_ART = "\/art\/items\/potion-unknown\.png"/);
   assert.match(itemArt, /if \(!known\) return UNKNOWN_POTION_ART/);
 });
 
 test("minimap stairs are color coded green up and red down", () => {
-  const map = readFileSync("src/map.js", "utf8");
-  assert.match(map, /STAIR_COLORS = Object\.freeze\(\{ up: "#6ecf7a", down: "#e07070" \}\)/);
+  assert.match(main, /STAIR_UP_IDS/);
+  assert.match(main, /STAIR_DOWN_IDS/);
+  assert.match(main, /#e07070/);
+  assert.match(main, /#6ecf7a/);
   assert.match(main, /function mapGlyphColor/);
-  assert.match(main, /if \(exit\) return STAIR_COLORS\[exit\]/);
 });

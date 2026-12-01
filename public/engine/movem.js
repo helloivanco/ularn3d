@@ -8,136 +8,8 @@ let move_yh = -1;
 let move_xl = -1;
 let move_xh = -1;
 
-/*
- * Who just took this turn. Used only while the multiplayer aura is on.
- * A second player is added only when they are the one who acted, so their
- * aura is the only one that wakes monsters. Overlap still acts once
- * because monstersActingFor dedupes.
- */
-
-function auraTurnMode() {
-  const multiplayer = typeof partySize === "function" && partySize() > 1;
-  if (!multiplayer) return "level";
-  const on = typeof cooperationAuraOn === "function" ? cooperationAuraOn() : true;
-  return on ? "aura" : "off";
-}
-
-/*
- * Classic Ularn window. It is not the 20×10 ellipse. The last monster the
- * player hit is added even when it sits outside that window, which is how
- * a creature outside the ellipse still gets a turn.
- */
-function levelMonsterSpots() {
-  if (player.AGGRAVATE) {
-    move_yl = player.y - 5;
-    move_yh = player.y + 6;
-    move_xl = player.x - 10;
-    move_xh = player.x + 11;
-    distance = 40;
-  } else {
-    move_yl = player.y - 3;
-    move_yh = player.y + 4;
-    move_xl = player.x - 5;
-    move_xh = player.x + 6;
-    distance = 17;
-  }
-  if (move_yl < 0) move_yl = 0;
-  if (move_yh > MAXY) move_yh = MAXY;
-  if (move_xl < 0) move_xl = 0;
-  if (move_xh > MAXX) move_xh = MAXX;
-  const spots = [];
-  const seen = new Set();
-  const add = (x, y) => {
-    if (!inBounds(x, y)) return;
-    const key = x + y * MAXX;
-    if (seen.has(key) || !monsterAt(x, y)) return;
-    seen.add(key);
-    spots.push({ x: x, y: y, dungeon: level });
-  };
-  for (let y = move_yl; y < move_yh; y++) {
-    for (let x = move_xl; x < move_xh; x++) add(x, y);
-  }
-  add(lasthx, lasthy);
-  return spots;
-}
-function actingAdventurers() {
-  if (typeof cooperationActingAdventurers === "function") {
-    const listed = cooperationActingAdventurers();
-    if (Array.isArray(listed)) return listed;
-  }
-  return [{ x: player.x, y: player.y, dungeon: level }];
-}
-
-function heroIsActing(adventurers) {
-  for (let i = 0; i < adventurers.length; i++) {
-    const adventurer = adventurers[i];
-    if (
-      adventurer &&
-      adventurer.x === player.x &&
-      adventurer.y === player.y &&
-      adventurer.dungeon === level
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/* Monsters on this dungeon level whose tile is inside an acting aura. */
-function auraMonsterSpots(adventurers) {
-  const candidates = [];
-  const seen = new Set();
-  move_xl = MAXX;
-  move_xh = 0;
-  move_yl = MAXY;
-  move_yh = 0;
-  let any = false;
-  for (let a = 0; a < adventurers.length; a++) {
-    const adventurer = adventurers[a];
-    if (!adventurer || adventurer.dungeon !== level) continue;
-    any = true;
-    const box = auraBoundingBox(adventurer.x, adventurer.y);
-    if (box.x0 < move_xl) move_xl = box.x0;
-    if (box.x1 + 1 > move_xh) move_xh = box.x1 + 1;
-    if (box.y0 < move_yl) move_yl = box.y0;
-    if (box.y1 + 1 > move_yh) move_yh = box.y1 + 1;
-    const y0 = Math.max(0, box.y0);
-    const y1 = Math.min(MAXY - 1, box.y1);
-    const x0 = Math.max(0, box.x0);
-    const x1 = Math.min(MAXX - 1, box.x1);
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const key = x + y * MAXX;
-        if (seen.has(key)) continue;
-        const monster = monsterAt(x, y);
-        if (!monster) continue;
-        seen.add(key);
-        candidates.push({ x, y, dungeon: level, monster });
-      }
-    }
-  }
-  if (!any) {
-    move_xl = 0;
-    move_xh = 0;
-    move_yl = 0;
-    move_yh = 0;
-  }
-  if (move_yl < 0) move_yl = 0;
-  if (move_yh > MAXY) move_yh = MAXY;
-  if (move_xl < 0) move_xl = 0;
-  if (move_xh > MAXX) move_xh = MAXX;
-  return monstersActingFor(adventurers, candidates);
-}
-
 /* =============================================================================
  * FUNCTION: movemonst
- *
- * Solo: the classic movement window, not the 20×10 ellipse. The last
- * monster hit still acts when it stands outside that window.
- * Multiplayer with the aura on: only monsters inside the acting
- * adventurer's ellipse act, each at most once.
- * Multiplayer with the aura off: the player's action already happened.
- * No monster is run through the aura, and the level is not scanned instead.
  */
 function movemonst() {
   if (!player) return;
@@ -155,29 +27,43 @@ function movemonst() {
   /* no action if monsters are held */
   if (player.HOLDMONST) return;
 
-  const mode = auraTurnMode();
-  if (mode === "off") return;
-
-  const adventurers = actingAdventurers();
-  distance = player.AGGRAVATE ? 40 : 17; /* depth of intelligent monster movement */
-  const acting = mode === "aura" ? auraMonsterSpots(adventurers) : levelMonsterSpots();
-  const actingKey = new Set();
-  for (let n = 0; n < acting.length; n++) {
-    actingKey.add(acting[n].x + acting[n].y * MAXX);
+  if (player.AGGRAVATE) {
+    /* determine window of monsters to move */
+    move_yl = player.y - 5;
+    move_yh = player.y + 6;
+    move_xl = player.x - 10;
+    move_xh = player.x + 11;
+    distance = 40; /* depth of intelligent monster movement */
+  } else {
+    move_yl = player.y - 3;
+    move_yh = player.y + 4;
+    move_xl = player.x - 5;
+    move_xh = player.x + 6;
+    distance = 17; /* depth of intelligent monster movement */
   }
 
+  if (move_yl < 0) move_yl = 0;
+  if (move_yh > MAXY) move_yh = MAXY;
+  if (move_xl < 0) move_xl = 0;
+  if (move_xh > MAXX) move_xh = MAXX;
+
   /* now reset monster moved flags */
-  for (let n = 0; n < acting.length; n++) {
-    const tmpMonst = monsterAt(acting[n].x, acting[n].y);
-    if (tmpMonst) tmpMonst.moved = false;
+  for (let j = move_yl; j < move_yh; j++) {
+    for (let i = move_xl; i < move_xh; i++) {
+      let tmpMonst = monsterAt(i, j);
+      if (tmpMonst) tmpMonst.moved = false;
+    }
   }
 
   /*
-   * Move the last monster hit by the player first, when that tile is in
-   * this turn's set. Solo includes the whole level. Aura-on includes the
-   * ellipse. Aura-off returned above and does not reach here.
+   * Move the last monster hit by the player
+   * This is mainly to make monster hit by spells move towards the player,
+   * even if out of the normal movement range.
+   * If the last monster hit by the player no longer exists then
+   * last_monst_hx and last_monst_hy will be out of the map range
+   * (actually set to -1).
    */
-  if (inBounds(lasthx, lasthy) && actingKey.has(lasthx + lasthy * MAXX)) {
+  if (inBounds(lasthx, lasthy)) {
     let last_monst = monsterAt(lasthx, lasthy);
     if (last_monst) {
       last_monst.moved = false;
@@ -187,32 +73,32 @@ function movemonst() {
     }
   }
 
-  for (let n = 0; n < acting.length; n++) {
-    const i = acting[n].x;
-    const j = acting[n].y;
-    let monster = monsterAt(i, j);
+  // ULARN TODO / LARN UPGRADE -> do this in a spiral out from the player 
+  for (let j = move_yl; j < move_yh; j++) {
+    for (let i = move_xl; i < move_xh; i++) {
+      let monster = monsterAt(i, j);
 
-    if (ULARN && monster && monster.arg == MIMIC) {
-      if (monster.mimiccounter % 10 == 0) {
-        monster.mimicarg = createMimicArg();
+      if (ULARN && monster && monster.arg == MIMIC) {
+        if (monster.mimiccounter % 10 == 0) {
+          monster.mimicarg = createMimicArg();
+        }
+        monster.mimiccounter++;
       }
-      monster.mimiccounter++;
-    }
 
-    if (monster && !monster.moved) {
-      /* if there is a monster to move and it isn't already moved */
-      if (player.AGGRAVATE || !player.STEALTH || monster.awake) {
-        movemt(i, j);
+      if (monster && !monster.moved) {
+        /* if there is a monster to move and it isn't already moved */
+        if (player.AGGRAVATE || !player.STEALTH || monster.awake) {
+          movemt(i, j);
+        }
       }
     }
   }
 
   /*
    v12.4.5:
-   randomly wake up monsters next to our hero, even in stealth mode.
-   Only when the local hero is the adventurer who just acted.
+   randomly wake up monsters next to our hero, even in stealth mode
  */
-  if (mode === "level" || heroIsActing(adventurers)) noticeplayer();
+  noticeplayer();
 
 }
 
@@ -649,7 +535,7 @@ function mmove(sx, sy, dx, dy) {
 
   /* move monster to the new location */
   setMonster(sx, sy, null);
-  setMonster(dx, dy, monster, OVERWRITE, true);
+  setMonster(dx, dy, monster);
 
   monster.awake = true;
 
@@ -662,7 +548,7 @@ function mmove(sx, sy, dx, dy) {
 
   if (ULARN && monster.matches(LEMMING)) {
     /* 2% chance moving a lemming creates a new lemming in the old spot */
-    if (rnd(100) <= 2) {
+    if (rnd(100) <= 2 && lemmingRoom()) {
       setMonster(sx, sy, LEMMING);
     }
   }

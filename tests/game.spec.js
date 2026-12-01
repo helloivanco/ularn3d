@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
 const errors = new WeakMap();
 test.beforeEach(async ({ page }) => {
-  await page.route("**/rest/v1/ularn_scores**", route => route.request().method() === "POST"
-    ? route.fulfill({ status: 201 }) : route.fulfill({ json: [] }));
   const list = [];
   errors.set(page, list);
   page.on("pageerror", (error) => list.push(error.message));
@@ -152,34 +150,18 @@ test("hidden traps, invisible demons, blindness, and unexplored tiles do not lea
     setKnow(11, 8, KNOWALL);
     setKnow(12, 8, KNOWNOT);
     paint();
-    const hiddenSnap = ularn.snapshot();
-    const hiddenLive = hiddenSnap.tiles.find((t) => t.x === 11 && t.y === 8);
-    // snapshot() reuses its tile buffer, so copy before the next paint.
-    const hidden = {
-      id: hiddenLive.id,
-      monster: hiddenLive.monster ? { id: hiddenLive.monster.id } : null,
-    };
-    const unknown = hiddenSnap.tiles.some((t) => t.x === 12 && t.y === 8);
+    const hidden = ularn.snapshot();
     take(createObject(OLARNEYE));
     paint();
-    const revealedLive = ularn
-      .snapshot()
-      .tiles.find((t) => t.x === 11 && t.y === 8);
-    const revealed = {
-      monster: revealedLive.monster ? { id: revealedLive.monster.id } : null,
-    };
+    const revealed = ularn.snapshot();
     player.BLINDCOUNT = 5;
     paint();
-    const blindLive = ularn
-      .snapshot()
-      .tiles.find((t) => t.x === 11 && t.y === 8);
+    const blind = ularn.snapshot();
     return {
-      hidden,
-      unknown,
-      revealed,
-      blind: {
-        monster: blindLive.monster ? { id: blindLive.monster.id } : null,
-      },
+      hidden: hidden.tiles.find((t) => t.x === 11 && t.y === 8),
+      unknown: hidden.tiles.some((t) => t.x === 12 && t.y === 8),
+      revealed: revealed.tiles.find((t) => t.x === 11 && t.y === 8),
+      blind: blind.tiles.find((t) => t.x === 11 && t.y === 8),
     };
   });
   expect(results.hidden.id).toBe(0);
@@ -244,22 +226,8 @@ test("death ends the run, clears autosave, and allows a fresh expedition", async
   await expect.poll(async () => (await snap(page)).over).toBe(true);
   await expect(page.locator("#new-after-death")).toBeVisible();
   expect(await page.evaluate(() => ularn.hasSave())).toBe(false);
-  // Dead classic keys must not look pressable after the expedition ends.
-  await expect(page.locator('.terminal-footer [data-key="space"]')).toBeHidden();
-  await expect(page.locator('.terminal-footer [data-key="escape"]')).toBeHidden();
-  await expect(page.getByRole("button", { name: "Close game panel" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Cancel action" })).toBeHidden();
-  await expect.poll(async () => (await snap(page)).awaitingScoreboard).toBe(true);
-  await expect(page.locator('.terminal-footer [data-key="return"]')).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.locator("#LARN")).toContainText(/score|visitor|winner/i);
-  await expect(page.locator("#LARN")).toContainText(/new expedition/i);
-  await expect.poll(async () => (await snap(page)).awaitingScoreboard).toBe(false);
-  await expect(page.locator('.terminal-footer [data-key="return"]')).toBeHidden();
-  await expect(page.locator('.terminal-footer [data-key="space"]')).toBeHidden();
-  await expect(page.locator('.terminal-footer [data-key="escape"]')).toBeHidden();
-  await expect(page.getByRole("button", { name: "Close game panel" })).toBeHidden();
-  await expect(page.locator("#new-after-death")).toBeVisible();
   await page.locator("#new-after-death").click();
   await expect(page.locator("#welcome")).toBeVisible();
 });
