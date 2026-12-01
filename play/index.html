@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0c1417" />
+    <style>
+      /* First paint before the stylesheet: the game's colours, not a bare page. */
+      html { background: #0b161b; color: #c8d4c9; color-scheme: dark; }
+      a { color: #d9c08a; }
+    </style>
     <title>Play Ularn 3D — Free Online or Download for Windows</title>
     <meta name="description" content="Play Ularn 3D, a free turn-based dungeon crawler, in your browser. Explore 20 floors with eight classes, or download the Windows game for offline adventures." />
     <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -72,6 +77,7 @@
   <body>
     <main id="app">
       <div id="world" aria-label="Interactive 3D world"></div>
+      <div id="hurt-flash" aria-hidden="true"></div>
       <div class="vignette"></div>
       <header class="topbar">
         <a class="brand" href="/" aria-label="Ularn 3D home"

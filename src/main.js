@@ -35,6 +35,7 @@ let character = "Adventurer",
   music = null,
   toastTimer,
   lastHP = null,
+  lastPanelOpen = false,
   graphicsLost = false;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const HUD_STATS = ["STR", "INT", "WIS", "CON", "DEX"];
@@ -334,7 +335,12 @@ function update() {
   $("turn-count").textContent = `TURN ${state.moves}`;
   $("time-left").textContent = Math.ceil(state.timeLeft);
   syncJournal(state.log);
-  $("engine-modal").hidden = state.maze && !state.over;
+  const panelOpen = !(state.maze && !state.over);
+  $("engine-modal").hidden = !panelOpen;
+  // A panel opening or closing over the 3D view: draw a fresh frame so the
+  // browser never composites a stale (or cleared) canvas behind it.
+  if (panelOpen !== lastPanelOpen) world?.invalidate?.();
+  lastPanelOpen = panelOpen;
   $("engine-title").textContent = state.over
     ? "EXPEDITION ENDED"
     : "ULARN";
@@ -345,12 +351,14 @@ function update() {
   $("interaction").hidden =
     !hasActions || (!state.prompt && state.maze && !state.over);
   // Keep native command buttons inside the scrollable game panel.
-  const trayParent = state.maze
+  // After death the tray belongs in the panel; floating, it covered the
+  // panel's "You have been slain" lines.
+  const trayParent = state.maze && !state.over
     ? $("app") || document.body
     : document.querySelector(".terminal-card");
   if ($("interaction").parentElement !== trayParent)
     trayParent.appendChild($("interaction"));
-  $("interaction").classList.toggle("in-modal", !state.maze);
+  $("interaction").classList.toggle("in-modal", !state.maze || state.over);
   if (lastHP !== null && state.hp < lastHP) {
     sound("hurt");
     document.body.classList.remove("damage");

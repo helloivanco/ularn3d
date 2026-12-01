@@ -792,8 +792,9 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #08121788;
-  backdrop-filter: blur(4px);
+  /* A plain scrim, no backdrop blur: blurring the live WebGL canvas behind a
+     panel that opens on the killing blow could blank the canvas for a frame. */
+  background: #081217c4;
   padding: 20px;
 }
 .terminal-card {
@@ -928,12 +929,23 @@ kbd {
   color: var(--gold);
   font: 22px Georgia;
 }
-.damage #world {
+/* A blow lands: a brief warm vignette over the view. It is an overlay, never
+   a filter on the 3D canvas: filtering WebGL makes some browsers recomposite
+   the canvas, and at the killing blow (with the death panel opening over it)
+   that showed as a black frame. */
+#hurt-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse farthest-side at center, #a0461e24 30%, #962814a0 100%);
+}
+.damage #hurt-flash {
   animation: hurt 0.4s;
 }
 @keyframes hurt {
   50% {
-    filter: sepia(0.5) saturate(2);
+    opacity: 1;
   }
 }
 /* SVG artwork follows the surrounding control color and never intercepts clicks. */
