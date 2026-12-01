@@ -4,6 +4,12 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.14.2 — Travel that keeps going
+
+- Clicking to travel always takes you at least one step, even with a creature nearby, so you are never stuck. Travel now pauses only when something changes: a creature comes near, moves toward you or follows you, or arrives right beside you (or you are hurt)
+- "Near" means a short walk away, so a creature on the far side of a wall no longer stops you
+- Travel takes the straight route instead of zig-zagging between equally short paths
+
 ## 1.14.1 — No bare page
 
 - Opening the game, or starting a new expedition, never flashes the page's raw text before it is styled. Until the game's look has loaded you see only the dark "Preparing the caves…" screen

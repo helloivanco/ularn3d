@@ -805,6 +805,59 @@ const dirs = [
   [0, 1, "j"],
   [1, 1, "n"],
 ];
+// Straight steps first, so of the equally short routes travel takes the straight one.
+const routeDirs = [...dirs].sort((p, q) => Math.abs(p[0] * p[1]) - Math.abs(q[0] * q[1]));
+/*
+ * Creatures within a short walk of the hero, keyed by their stable uid. Distance
+ * is counted in steps over known open floor and doors, moving the way creatures
+ * and the hero do (eight ways), so one on the far side of a wall is not "near".
+ */
+function creaturesWithin(limit) {
+  const open = new Map();
+  for (const t of state.tiles) if (!t.wall && !t.closed) open.set(`${t.x},${t.y}`, t);
+  const found = new Map();
+  const seen = new Set([`${state.x},${state.y}`]);
+  let frontier = [[state.x, state.y]];
+  for (let d = 1; d <= limit && frontier.length; d++) {
+    const next = [];
+    for (const [x, y] of frontier)
+      for (const [a, b] of dirs) {
+        const k = `${x + a},${y + b}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const t = open.get(k);
+        if (!t) continue;
+        if (t.monster) found.set(t.monster.uid, { d, x: t.x, y: t.y, name: t.monster.name });
+        else next.push([t.x, t.y]);
+      }
+    frontier = next;
+  }
+  return found;
+}
+const withArticle = (name) => `${/^[aeiou]/i.test(name) ? "An" : "A"} ${name}`;
+/*
+ * Why travel should pause for a creature, or null. A click always moves the hero:
+ * creatures already near when travel began are allowed for, and only a change
+ * stops the walk: one coming near, one moving toward the hero or keeping pace
+ * behind them, or one arriving right beside them.
+ */
+function creatureInterrupts(near, seenNear, besideAtStart) {
+  for (const [uid, c] of near) {
+    const before = seenNear.get(uid);
+    const moved = before && (c.x !== before.x || c.y !== before.y);
+    const reason = !before
+      ? "is near"
+      : moved && c.d < before.d
+        ? "is coming toward you"
+        : moved && c.d === before.d
+          ? "is following you"
+          : c.d <= 1 && !besideAtStart.has(uid)
+            ? "is right beside you"
+            : null;
+    if (reason) return `${withArticle(c.name)} ${reason}. Travel stopped.`;
+  }
+  return null;
+}
 function travel(tile) {
   stopTravel();
   if (
@@ -860,7 +913,7 @@ function travel(tile) {
   let qi = 0;
   while (qi < q.length && !prev.has(goal)) {
     const [x, y] = q[qi++];
-    for (const [a, b, key] of dirs) {
+    for (const [a, b, key] of routeDirs) {
       const nx = x + a,
         ny = y + b,
         k = `${nx},${ny}`;
@@ -883,6 +936,10 @@ function travel(tile) {
   }
   const initialLevel = state.level;
   let hp = state.hp;
+  const NEAR = 6;
+  // Every creature that has been near on this trip, where it was when last near.
+  const seenNear = creaturesWithin(NEAR);
+  const besideAtStart = new Set([...seenNear].filter(([, c]) => c.d <= 1).map(([uid]) => uid));
   const step = () => {
     walking = null;
     if (
@@ -898,16 +955,13 @@ function travel(tile) {
       document.querySelector("dialog[open]")
     )
       return;
-    if (
-      state.tiles.some(
-        (t) =>
-          t.monster &&
-          Math.max(Math.abs(t.x - state.x), Math.abs(t.y - state.y)) <= 6,
-      )
-    ) {
-      toast("A creature is near. Travel stopped.");
+    const near = creaturesWithin(NEAR);
+    const interruption = creatureInterrupts(near, seenNear, besideAtStart);
+    if (interruption) {
+      toast(interruption);
       return;
     }
+    for (const [uid, c] of near) seenNear.set(uid, c);
     const before = `${state.x},${state.y}`;
     engine.key(path.shift());
     if (before === `${state.x},${state.y}`) return;
