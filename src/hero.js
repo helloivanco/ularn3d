@@ -30,12 +30,12 @@ export function heroModel(character = "Adventurer") {
   const k = look.big ? 1.18 : look.stout ? 0.92 : 1;
   const wide = look.big ? 1.25 : look.stout ? 1.22 : look.slim ? 0.9 : 1;
   const S = new Sculpt("hero");
-  const legH = 0.3 * k * (look.stout ? 0.82 : 1);
+  const legH = 0.35 * k * (look.stout ? 0.82 : 1);
   const hipY = legH;
-  const torsoH = 0.32 * k;
+  const torsoH = 0.33 * k;
   const shoulderY = hipY + torsoH;
   const w = 0.15 * wide * k;
-  const headR = 0.125 * k;
+  const headR = 0.106 * k;
   const headY = shoulderY + headR * 0.95;
   const skin = look.skin;
 
@@ -90,7 +90,7 @@ export function heroModel(character = "Adventurer") {
   ball(head, skin, 0, headY - headR * 0.08, headR * 0.96, headR * 0.16, headR * 0.2, headR * 0.16);
   ball(head, 0x5a2a22, 0, headY - headR * 0.42, headR * 0.86, headR * 0.26, headR * 0.05, headR * 0.1);
   for (const side of [-1, 1]) {
-    ball(head, 0xf4efe4, side * headR * 0.36, headY + headR * 0.14, headR * 0.83, headR * 0.19, headR * 0.19, headR * 0.13, { finish: "gloss" });
+    ball(head, 0xb9ad97, side * headR * 0.36, headY + headR * 0.14, headR * 0.86, headR * 0.15, headR * 0.12, headR * 0.13, { finish: "gloss" });
     ball(head, 0x2b4a5a, side * headR * 0.36, headY + headR * 0.14, headR * 0.92, headR * 0.11, headR * 0.11, headR * 0.07, { finish: "gloss" });
     cap(head, look.hair, side * headR * 0.36, headY + headR * 0.38, headR * 0.86, headR * 0.1, headR * 0.4, headR * 0.1, { rot: [0, 0, Math.PI / 2 + side * 0.12], finish: "cloth" });
   }

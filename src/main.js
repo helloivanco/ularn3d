@@ -3,6 +3,7 @@ import "./hud.css";
 import { GameAudio } from "./audio.js";
 import { Soundtrack } from "./music.js";
 import { World } from "./world.js";
+import { surfacesReady } from "./materials.js";
 import { iconMarkup, mountIcons, setIcon } from "./icons.js";
 import { groundHoverInfo } from "./item-tooltips.js";
 mountIcons();
@@ -226,8 +227,11 @@ try {
   );
   $("graphics-quality").value = world.quality;
   if (reduced) world.controls.autoRotate = false;
-  $("loading").classList.add("faded");
-  setTimeout(() => ($("loading").hidden = true), reduced ? 0 : 260);
+  // Stone, grass and wood pictures first, so the world never shows without them.
+  surfacesReady().then(() => {
+    $("loading").classList.add("faded");
+    setTimeout(() => ($("loading").hidden = true), reduced ? 0 : 260);
+  });
 } catch (error) {
   console.error(error);
   $("loading").innerHTML =

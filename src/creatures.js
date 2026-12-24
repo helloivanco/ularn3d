@@ -18,14 +18,16 @@ const cone = (s, hex, x, y, z, r, h, o = {}) => s.add(P.cone(), hex, { at: [x, y
 const spike = (s, hex, x, y, z, r, h, o = {}) => s.add(P.spike(), hex, { at: [x, y, z], size: [r, h, r], ...o });
 const box = (s, hex, x, y, z, w, h, d, o = {}) => s.add(P.box(), hex, { at: [x, y, z], size: [w, h, d], ...o });
 
-function eyes(s, x, y, z, r, { iris = 0x1b1512, glow = null, gap = 1, spread = 0.12 } = {}) {
+function eyes(s, x, y, z, size, { iris = 0x1b1512, glow = null, gap = 1, spread = 0.12 } = {}) {
+  const r = size * (glow != null ? 0.72 : 0.8);
+  z += (size - r) * 0.35; // smaller eyes sit as far forward in the head
   for (const side of [-1, 1]) {
     const ex = x + side * spread * gap;
     if (glow != null) {
       ball(s, glow, ex, y, z, r, r, r * 0.6, { finish: "glow" });
     } else {
-      ball(s, 0xf3eee2, ex, y, z, r, r, r * 0.7, { finish: "gloss" });
-      ball(s, iris, ex, y, z + r * 0.42, r * 0.58, r * 0.58, r * 0.4, { finish: "gloss" });
+      ball(s, 0xb9ad97, ex, y, z, r, r * 0.86, r * 0.7, { finish: "gloss" });
+      ball(s, iris, ex, y, z + r * 0.42, r * 0.66, r * 0.66, r * 0.4, { finish: "gloss" });
     }
   }
 }
@@ -64,9 +66,9 @@ function humanoid(o) {
   const h = o.h ?? 0.9;
   const bulk = o.bulk ?? 1;
   const S = new Sculpt("creature");
-  const legH = h * (o.legs ?? 0.31);
-  const torsoH = h * 0.35;
-  const headR = h * 0.14 * (o.head ?? 1);
+  const legH = h * (o.legs ?? 0.37);
+  const torsoH = h * 0.36;
+  const headR = h * 0.116 * (o.head ?? 1);
   const w = 0.16 * bulk * (h / 0.9);
   const hipY = legH;
   const shoulderY = hipY + torsoH;

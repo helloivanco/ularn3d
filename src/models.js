@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mat, surface, noise } from "./materials.js";
+import { mat, surface } from "./materials.js";
 import { heroModel } from "./hero.js";
 import { weaponModel } from "./armory.js";
 export { mat } from "./materials.js";
@@ -113,6 +113,25 @@ export function ring(g, color, r = 0.4, y = 0.025) {
   m.rotation.x = -Math.PI / 2;
   return m;
 }
+/* Turned stone or wood: a lathe profile of [radius, height] pairs. */
+function turned(g, kind, color, key, points, x, y, z, w, h, d = w, segments = 28) {
+  const geo = geometry(`turned:${key}`, () =>
+    new THREE.LatheGeometry(points.map(([r, at]) => new THREE.Vector2(r, at)), segments));
+  return mesh(g, geo, surface(kind, color), x, y, z, w, h, d);
+}
+/* A block with worn, rounded edges. */
+function hewn(g, kind, color, x, y, z, w, h, d, round = 0.03) {
+  const key = `hewn:${[w, h, d, round].map((n) => n.toFixed(3)).join()}`;
+  return mesh(g, geometry(key, () => {
+    const across = new THREE.Shape();
+    const a = w / 2 - round, b = d / 2 - round;
+    across.moveTo(-a, -b).lineTo(a, -b).lineTo(a, b).lineTo(-a, b).closePath();
+    const solid = new THREE.ExtrudeGeometry(across, { depth: h - round * 2, bevelThickness: round, bevelSize: round, bevelSegments: 2 });
+    return solid.translate(0, 0, -(h - round * 2) / 2).rotateX(-Math.PI / 2);
+  }), surface(kind, color), x, y, z);
+}
+const IRON = { metalness: 0.85, roughness: 0.48 };
+const BRASS = { metalness: 0.95, roughness: 0.32 };
 export function tree(scale = 1) {
   const g = new THREE.Group();
   block(g, "wood", 0x6b5a45, 0, 0.65, 0, 0.14, 1.3, 0.14);
@@ -198,7 +217,9 @@ export function hero(character = "Adventurer") {
   const g = heroModel(character);
   // The gold ring at the hero's feet, as since the first build: the eye finds
   // the hero at once among creatures, loot and the cave's gloom.
-  ring(g, 0xe6d091, 0.38, 0.012).name = "hero-ring";
+  const halo = ring(g, 0xe6c176, 0.38, 0.012);
+  halo.name = "hero-ring";
+  halo.geometry = geometry("hero-ring", () => new THREE.TorusGeometry(1, 0.022, 4, 56));
   return g;
 }
 function windowDetail(g, x, y, z, w = 0.25, h = 0.33) {
@@ -212,7 +233,7 @@ function windowDetail(g, x, y, z, w = 0.25, h = 0.33) {
   box(g, 0x665a40, x, y, z + 0.052, w - 0.006, 0.025, 0.026);
   block(
     g,
-    "stone",
+    "block",
     0xc2bea0,
     x,
     y - h / 2 - 0.05,
@@ -267,18 +288,18 @@ export const LANDMARK_NAMES = {
 export function building(id) {
   const g = new THREE.Group();
   if (id === 54) {
-    block(g, "stone", 0x879184, 0, 0.09, 0, 1.85, 0.18, 1.4);
+    block(g, "block", 0x879184, 0, 0.09, 0, 1.85, 0.18, 1.4);
     for (const side of [-1, 1]) {
-      block(g, "stone", 0x818d81, side * 0.65, 0.74, 0, 0.39, 1.4, 0.7);
-      block(g, "stone", 0xb3b79e, side * 0.65, 0.17, 0, 0.52, 0.24, 0.85);
-      block(g, "stone", 0xb3b79e, side * 0.65, 1.38, 0, 0.5, 0.16, 0.84); // top clears the pillar's
+      block(g, "block", 0x818d81, side * 0.65, 0.74, 0, 0.39, 1.4, 0.7);
+      block(g, "block", 0xb3b79e, side * 0.65, 0.17, 0, 0.52, 0.24, 0.85);
+      block(g, "block", 0xb3b79e, side * 0.65, 1.38, 0, 0.5, 0.16, 0.84); // top clears the pillar's
     }
     const arch = new THREE.Mesh(
       geometry(
         "arch",
         () => new THREE.TorusGeometry(0.56, 0.19, 6, 12, Math.PI),
       ),
-      surface("stone", 0x9caa97),
+      surface("block", 0x9caa97),
     );
     arch.position.set(0, 1.34, 0);
     g.add(arch);
@@ -286,7 +307,7 @@ export function building(id) {
     for (let i = 0; i < 4; i++)
       block(
         g,
-        "stone",
+        "block",
         0x9b9e86,
         0,
         0.025 + i * 0.065,
@@ -348,8 +369,8 @@ export function building(id) {
         : id === 10
           ? 0x4a7a80
           : 0x577976;
-  block(g, "stone", 0x8a9380, 0, 0.1, 0, 1.72, 0.22, 1.52);
-  block(g, "stone", stone, 0, 0.76, 0, 1.42, 1.2, 1.2);
+  block(g, "block", 0x8a9380, 0, 0.1, 0, 1.72, 0.22, 1.52);
+  block(g, "masonry", stone, 0, 0.76, 0, 1.42, 1.2, 1.2);
   for (const x of [-0.72, 0.72])
     for (const z of [-0.6, 0.6])
       block(g, "wood", 0x685b46, x, 0.79, z, 0.085, 1.27, 0.085);
@@ -360,16 +381,17 @@ export function building(id) {
   const gable = cone(g, stone, 0, 1.56, 0, 0.72, 0.48, 4);
   gable.rotation.y = Math.PI / 4;
   gable.scale.z = 0.82;
+  gable.material = surface("masonry", stone, { flatShading: true });
   block(g, "wood", 0x6a5441, 0, 0.51, 0.635, 0.34, 0.88, 0.07);
   box(g, 0xbba765, 0.105, 0.49, 0.686, 0.04, 0.06, 0.03, { metalness: 0.8 });
   windowDetail(g, -0.46, 0.93, 0.625, 0.22, 0.34);
   windowDetail(g, 0.46, 0.93, 0.625, 0.22, 0.34);
-  block(g, "stone", 0xb1b09a, 0, 0.16, 0.8, 0.65, 0.14, 0.43);
-  block(g, "stone", 0x8f9689, 0.43, 1.98, -0.28, 0.22, 0.62, 0.26);
-  block(g, "stone", 0xb9b9a1, 0.43, 2.3, -0.28, 0.29, 0.075, 0.31);
+  block(g, "block", 0xb1b09a, 0, 0.16, 0.8, 0.65, 0.14, 0.43);
+  block(g, "block", 0x8f9689, 0.43, 1.98, -0.28, 0.22, 0.62, 0.26);
+  block(g, "block", 0xb9b9a1, 0.43, 2.3, -0.28, 0.29, 0.075, 0.31);
   torch(g, -0.24, 0.82, 0.72, 0.52);
   if (id === 10 || id === 16) {
-    block(g, "stone", 0x9da996, -0.64, 1.1, -0.36, 0.65, 2.2, 0.67);
+    block(g, "masonry", 0xc0bfae, -0.64, 1.1, -0.36, 0.65, 2.2, 0.67);
     const r = cone(g, roofColor, -0.64, 2.59, -0.36, 0.56, 0.9, 8);
     r.material = surface("roof", roofColor);
     windowDetail(g, -0.64, 1.78, -0.005, 0.19, 0.42);
@@ -417,17 +439,20 @@ export function itemModel(tile) {
     const blocked = !!tile.stair?.blocked;
     g.userData.stairDirection = up ? "up" : "down";
     g.userData.stairBlocked = blocked;
-    box(g, up ? 0x56645b : 0x081116, 0, 0.01, 0, 0.94, 0.04, 0.94);
+    box(g, up ? 0x4a4a44 : 0x060a0c, 0, 0.01, 0, 0.94, 0.04, 0.94);
     for (let i = 0; i < 5; i++) {
-      const step = box(g, up ? 0xc1cdb1 : 0x9b8e72, 0,
-        up ? 0.09 + i * 0.115 : 0.29 - i * 0.057,
-        0.35 - i * 0.15, 0.72 - i * 0.012, 0.09, 0.16);
+      // Treads stand on solid risers going up and drop into the dark going down.
+      const top = up ? 0.135 + i * 0.115 : 0.335 - i * 0.057;
+      const step = up
+        ? hewn(g, "block", 0xd6d8c6, 0, top / 2 + 0.012, 0.35 - i * 0.15, 0.74 - i * 0.012, top - 0.024, 0.166, 0.016)
+        : hewn(g, "block", new THREE.Color(0xb9ab90).multiplyScalar(1 - i * 0.17).getHex(), 0, top - 0.045, 0.35 - i * 0.15, 0.72 - i * 0.012, 0.09, 0.166, 0.016);
       step.name = `step-${i}`;
     }
     // Raised handrails lead to the upper landing; a dark well frames the descent.
     for (const x of [-0.43, 0.43]) {
-      if (up) beam(g, 0xa6b898, [x, 0.3, 0.42], [x, 0.87, -0.4], 0.035);
-      else box(g, 0x5c5748, x, 0.14, 0, 0.075, 0.27, 0.92);
+      if (up) beam(g, 0x8a6a45, [x, 0.42, 0.42], [x, 0.99, -0.4], 0.03);
+      else hewn(g, "block", 0x9a917e, x, 0.15, 0, 0.1, 0.27, 0.92, 0.02);
+      if (up) for (const [y, z] of [[0.21, 0.4], [0.49, -0.38]]) cylinder(g, 0x7a5c3a, x, y, z, 0.03, y * 2, 8);
     }
     if (blocked) {
       const landing = new THREE.Group();
@@ -452,36 +477,43 @@ export function itemModel(tile) {
     return g;
   }
   if (id === 19 || id === 20) {
-    box(g, 0x6c766a, -0.38, 0.6, 0, 0.16, 1.2, 0.2);
-    box(g, 0x6c766a, 0.38, 0.6, 0, 0.16, 1.2, 0.2);
-    box(g, 0x8a8e79, 0, 1.2, 0, 0.94, 0.15, 0.23);
+    for (const x of [-0.41, 0.41]) hewn(g, "block", 0xb9b7ab, x, 0.58, 0, 0.18, 1.16, 0.3);
+    hewn(g, "block", 0xc4c2b4, 0, 1.2, 0, 1.0, 0.17, 0.33);
     if (id === 20) {
-      box(g, 0x776044, 0, 0.6, 0, 0.62, 1.12, 0.1);
-      for (const y of [0.25, 0.83])
-        box(g, 0x303c37, 0, y, 0.07, 0.64, 0.06, 0.07);
-      orb(g, 0xccae6a, 0.2, 0.56, 0.1, 0.055);
+      hewn(g, "wood", 0x9a7550, 0, 0.56, 0, 0.64, 1.11, 0.09, 0.012);
+      for (const y of [0.24, 0.86]) {
+        box(g, 0x3b3a38, 0, y, 0, 0.62, 0.07, 0.13, IRON);
+        for (const x of [-0.22, 0, 0.22]) for (const z of [-0.07, 0.07]) orb(g, 0x55524e, x, y, z, 0.018, IRON);
+      }
+      for (const z of [-0.07, 0.07]) {
+        const pull = mesh(g, geometry("pull", () => new THREE.TorusGeometry(0.055, 0.013, 6, 16)), mat(0x9a7a45, BRASS), 0.2, 0.53, z);
+        pull.rotation.x = z * 2;
+      }
     }
     return g;
   }
   if (id === 7 || id === 17) {
     const wet = id === 7;
     g.userData.fountain = wet ? "flowing" : "dry";
-    cylinder(g, 0x81958e, 0, 0.09, 0, 0.44, 0.18, 10);
-    const rim = new THREE.Mesh(geometry("fountain-rim", () => new THREE.TorusGeometry(0.36, 0.08, 6, 10)), mat(0x81958e));
-    rim.rotation.x = -Math.PI / 2;
-    rim.position.y = 0.29;
-    g.add(rim);
-    cylinder(g, 0x625e4d, 0, 0.19, 0, 0.33, 0.02, 10);
-    cylinder(g, 0x93a499, 0, 0.57, 0, 0.08, 0.65);
-    orb(g, wet ? 0x9ec8ba : 0x7a8274, 0, 0.9, 0, 0.11);
+    const stone = wet ? 0xb9beb6 : 0xa19c90;
+    turned(g, "block", stone, "basin",
+      [[0.001, 0], [1, 0], [1.02, 0.12], [0.93, 0.24], [0.9, 0.62], [1.02, 0.8], [1.03, 0.97], [0.98, 1], [0.86, 0.98], [0.82, 0.62], [0.001, 0.58]],
+      0, 0, 0, 0.45, 0.34);
+    turned(g, "block", stone, "stem",
+      [[0.6, 0], [0.62, 0.1], [0.34, 0.2], [0.27, 0.45], [0.4, 0.62], [0.95, 0.7], [1, 0.76], [0.88, 0.75], [0.3, 0.72], [0.16, 0.85], [0.26, 0.93], [0.001, 1]],
+      0, 0.18, 0, 0.17, 0.78);
     if (wet || tile.draining) {
       const water = new THREE.Group();
       water.name = "fountain-water";
       water.position.y = 0.19;
-      cylinder(water, 0x51a8ae, 0, 0.075, 0, 0.32, 0.025, 10);
-      for (const x of [-0.15, 0.15]) {
-        const stream = cylinder(water, 0x83d4db, x, 0.32, 0, 0.023, 0.49, 6);
-        stream.rotation.z = x > 0 ? -0.2 : 0.2;
+      const pool = { metalness: 0.1, roughness: 0.06, transparent: true, opacity: 0.86, envMapIntensity: 1.6 };
+      mesh(water, geometry("pool", () => new THREE.CylinderGeometry(1, 1, 1, 24)), mat(0x2c6a72, pool), 0, 0.08, 0, 0.375, 0.02, 0.375);
+      const spill = { roughness: 0.08, transparent: true, opacity: 0.5, emissive: 0x6fa9b0, emissiveIntensity: 0.25 };
+      for (let i = 0; i < 6; i++) {
+        // Thin arcs falling from the upper bowl into the pool.
+        const stream = mesh(water, geometry("spill", () => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(0.16, 0.55, 0), new THREE.Vector3(0.24, 0.55, 0), new THREE.Vector3(0.26, 0.09, 0)), 7, 0.011, 5)), mat(0xbfe3e6, spill), 0, 0, 0);
+        stream.rotation.y = (i / 6) * Math.PI * 2;
       }
       g.add(water);
       if (!wet) {
@@ -492,27 +524,41 @@ export function itemModel(tile) {
     if (!wet) {
       // Exposed sediment and cracks remain after the water recedes.
       for (const x of [-0.19, 0.18]) {
-        const crack = box(g, 0x363b31, x, 0.204, 0.05, 0.017, 0.008, 0.27);
+        const crack = box(g, 0x363b31, x, 0.205, 0.05, 0.017, 0.008, 0.27);
         crack.rotation.y = x * 3;
       }
     }
     return g;
   }
   if (id === 1) {
-    box(g, 0x788a81, 0, 0.1, 0, 0.85, 0.2, 0.7);
-    box(g, 0xabb19b, 0, 0.43, 0, 0.58, 0.65, 0.42);
-    box(g, 0xc3c3a3, 0, 0.8, 0, 0.82, 0.12, 0.66);
-    orb(g, 0xc6aeed, 0, 1.02, 0, 0.12, {
-      emissive: 0x9d6ac6,
-      emissiveIntensity: 1,
-    });
+    hewn(g, "block", 0xa9aba0, 0, 0.07, 0, 0.92, 0.14, 0.74);
+    hewn(g, "block", 0xb5b6aa, 0, 0.4, 0, 0.62, 0.56, 0.44);
+    for (const x of [-0.27, 0.27]) for (const z of [-0.18, 0.18])
+      turned(g, "block", 0xc6c5b6, "baluster", [[1, 0], [1, 0.08], [0.7, 0.14], [0.8, 0.5], [0.7, 0.86], [1, 0.92], [1, 1]], x, 0.135, z, 0.065, 0.56, 0.065, 12);
+    hewn(g, "block", 0xcfcdbd, 0, 0.75, 0, 0.88, 0.13, 0.68);
+    // An embroidered cloth, two candles and the altar's violet flame.
+    hewn(g, "wood", 0x6a2430, 0, 0.817, 0, 0.3, 0.02, 0.7, 0.008).material = mat(0x5a1a26, { roughness: 0.95 });
+    turned(g, "block", 0xffffff, "bowl", [[0.3, 0], [0.35, 0.1], [0.15, 0.25], [0.2, 0.4], [0.95, 0.85], [1, 1], [0.85, 0.95], [0.001, 0.6]], 0, 0.825, 0, 0.12, 0.13, 0.12, 20).material = mat(0xb48a46, BRASS);
+    orb(g, 0xc6aeed, 0, 0.98, 0, 0.07, { emissive: 0x9d5ae6, emissiveIntensity: 2.4 }).scale.y *= 1.5;
+    for (const x of [-0.32, 0.32]) {
+      cylinder(g, 0xd8cdb0, x, 0.89, 0.05, 0.03, 0.16, 10);
+      orb(g, 0xffd9a0, x, 1.0, 0.05, 0.022, { emissive: 0xffa040, emissiveIntensity: 4 }).scale.y *= 2;
+    }
     return g;
   }
   if (id === 44) {
-    box(g, 0x80643c, 0, 0.22, 0, 0.58, 0.44, 0.39);
-    box(g, 0xba9c56, 0, 0.3, 0.21, 0.09, 0.22, 0.03);
-    for (const x of [-0.21, 0.21])
-      box(g, 0xc1a464, x, 0.245, 0, 0.05, 0.48, 0.41); // hoops clear the chest's base
+    hewn(g, "wood", 0xa27449, 0, 0.17, 0, 0.62, 0.32, 0.42, 0.015);
+    // A barrel lid of planks under iron hoops.
+    const half = geometry("lid", () => new THREE.CylinderGeometry(1, 1, 1, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2));
+    const lid = mesh(g, half, surface("wood", 0x94683f), 0, 0.335, 0, 0.62, 0.17, 0.21);
+    lid.name = "chest-lid";
+    for (const x of [-0.25, 0, 0.25]) {
+      box(g, 0x45413c, x, 0.17, 0, 0.055, 0.335, 0.445, IRON);
+      mesh(g, half, mat(0x45413c, IRON), x, 0.337, 0, 0.055, 0.185, 0.224);
+    }
+    box(g, 0x45413c, 0, 0.325, 0, 0.635, 0.035, 0.436, IRON);
+    box(g, 0xb08a45, 0, 0.29, 0.228, 0.11, 0.13, 0.03, BRASS);
+    box(g, 0x14100c, 0, 0.275, 0.245, 0.02, 0.045, 0.004);
     return g;
   }
   if (id === 42) {
@@ -674,18 +720,6 @@ export function itemModel(tile) {
       if (o.isMesh) o.material = mat(0x9ba897);
     });
     g.add(h);
-    return g;
-  }
-  if (id === 1) {
-    block(g, "stone", 0x879589, 0, 0.18, 0, 0.6, 0.36, 0.5);
-    block(g, "stone", 0xb2bca7, 0, 0.4, 0, 0.84, 0.15, 0.66);
-    for (const x of [-0.28, 0.28]) {
-      cylinder(g, 0xd9c8a2, x, 0.58, 0, 0.045, 0.25);
-      orb(g, 0xffd182, x, 0.74, 0, 0.04, {
-        emissive: 0xffbd54,
-        emissiveIntensity: 3,
-      });
-    }
     return g;
   }
   if (id === 11) {
