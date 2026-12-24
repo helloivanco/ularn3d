@@ -740,11 +740,15 @@ SPECIES[65] = () => humanoid({ h: 1.4, bulk: 1.2, skin: 0xd84a1a, cloth: 0x5a0e0
 SPECIES[66] = () => humanoid({ h: 0.7, skin: 0x7fa03a, cloth: 0x6a4a2a, ears: "pointy", tusks: true, offhand: "sack", weapon: "dagger", iris: 0xffd400, hat: "hood", hatColor: 0x4a3a24, face: 0x7fa03a });
 
 const templates = new Map();
+/* Sculpt a species ahead of time: the first one takes some 25 ms. */
+export function prepareCreature(id) {
+  if (!SPECIES[id]) return false;
+  if (!templates.has(id)) templates.set(id, SPECIES[id]());
+  return true;
+}
 /* A sculpted model for a creature species, or null for an unknown id. */
 export function creatureModel(id) {
-  const make = SPECIES[id];
-  if (!make) return null;
-  if (!templates.has(id)) templates.set(id, make());
+  if (!prepareCreature(id)) return null;
   const model = templates.get(id).clone(true);
   model.userData.creature = { ...templates.get(id).userData.creature, phase: hash(templates.size + Math.random() * 1000) * 10 };
   model.userData.species = id;

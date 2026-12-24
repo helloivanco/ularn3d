@@ -13,6 +13,8 @@ import { creatureModel, animateCreature } from "./creatures.js";
 import { lootModel, animateLoot } from "./loot.js";
 import { Impacts } from "./impacts.js";
 import { caveUniforms, CAVE_SHADE } from "./cave-shade.js";
+import { WarmUp } from "./warm-up.js";
+import { releaseGrain } from "./kit.js";
 import { LanternField } from "./lantern-field.js";
 import { skyDome, reflectionScene, HAZE, SUN } from "./sky.js";
 import { Outskirts, lawnDetails, townWallworks } from "./outskirts.js";
@@ -193,6 +195,8 @@ export class World {
     });
     this.renderer.shadowMap.enabled = true;
     this.renderer.info.autoReset = false;
+    // Asking after each shader's errors makes the browser wait for it to build.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -468,6 +472,7 @@ export class World {
       this.environments = null;
       this.applyGpuQuality();
       this.lost = false;
+      this.warmUp?.start();
       this.resize();
       this.invalidate();
       window.dispatchEvent(new Event("ularn:graphics-restored"));
@@ -765,8 +770,13 @@ export class World {
     this.disposeComposer();
     this.dropEnvironments();
     surfaceTextures().forEach((texture) => texture.dispose());
+    releaseGrain();
     this.field.release();
     this.scene.environment = null;
+  }
+  /* Once the pictures are in: prepare the caves and creatures between frames. */
+  prepare() {
+    (this.warmUp ||= new WarmUp(this)).start();
   }
   bindHero() {
     this.heroBody = this.player.getObjectByName("body");
@@ -955,6 +965,7 @@ export class World {
       try {
         localStorage.setItem("ularn3d.quality", this.quality);
       } catch {}
+    this.warmUp?.start();
     this.resize();
   }
   resize() {
@@ -1105,9 +1116,9 @@ export class World {
           (state.width - 1) / 2,
           -0.4,
           (state.height - 1) / 2,
-          state.width,
+          state.width - 0.02,
           0.45,
-          state.height,
+          state.height - 0.02,
         );
         // Town terrain is merged with castShadow off. The dungeon slab used to
         // recast a 57×20 box into the shadow map on every cutaway step.
@@ -1140,7 +1151,7 @@ export class World {
             !this.paths.has(`${t.x},${t.y}`) &&
             !stores.some((s) => Math.abs(s.x - t.x) <= 1 && Math.abs(s.y - t.y) <= 1),
         );
-        this.terrain.add(lawnDetails(lawn, { density: this.quality === "cinematic" ? 1.5 : 0.6 }));
+        this.terrain.add(lawnDetails(lawn, this.quality === "cinematic" ? { density: 1.5 } : { density: 0.6, blades: 4 }));
       }
     }
     if (this.character !== state.character) {
@@ -1545,8 +1556,9 @@ export class World {
       if (!layoutChanged && this.wallHeightAt[i] === h) continue;
       this.wallHeightAt[i] = h;
       changed++;
-      this.scratchPosition.set(t.x, h / 2 - 0.02, t.y);
-      this.scratchScale.set(1, h, 1); // tops end just under the caps
+      // Stand on the floor tile (its top is at -0.009) and end just under the cap.
+      this.scratchPosition.set(t.x, (h - 0.029) / 2, t.y);
+      this.scratchScale.set(1, h - 0.011, 1);
       this.scratchMatrix.compose(
         this.scratchPosition,
         this.identityQ,
@@ -1791,11 +1803,14 @@ export class World {
     caveUniforms.uCaveAmount.value = this.state && this.state.level !== 0 ? 1 : 0;
     caveUniforms.uCaveTime.value = this.reduced ? 0 : this.tick;
     if (this.field.active) this.field.update(this.renderer, this.player.position, this.shadowCasters(), this.reduced ? 0 : this.tick);
-    if (this.quality === "cinematic" && this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    this.draw(dt);
     this.renderedFrames++;
     this.animating = false;
     this.scheduleFrame();
+  }
+  draw(dt = 0) {
+    if (this.quality === "cinematic" && this.composer) this.composer.render(dt);
+    else this.renderer.render(this.scene, this.camera);
   }
   /* Turn toward the creature's heading, then breathe, walk, lunge or flinch. */
   animateActor(mesh, walking, dt, now) {
@@ -1844,6 +1859,7 @@ export class World {
       this.aimGrid.removeFromParent();
       this.aimGrid = null;
     }
+    this.warmUp?.stop();
     this.releaseLostResources(true);
     destroy(this.scene);
     this.monsters.clear();

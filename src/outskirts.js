@@ -517,7 +517,7 @@ export function townWallworks(bounds, wallTop) {
  * `tiles` are open grass tiles away from paths and buildings. Low enough
  * never to hide an item or the hero's feet.
  */
-export function lawnDetails(tiles, { density = 1, seed = 5, height = () => -0.012 } = {}) {
+export function lawnDetails(tiles, { density = 1, blades = 7, seed = 5, height = () => -0.012 } = {}) {
   const tufts = [], flowers = [];
   tiles.forEach((t, i) => {
     const r = hash(t.x + seed, t.y - seed);
@@ -536,7 +536,7 @@ export function lawnDetails(tiles, { density = 1, seed = 5, height = () => -0.01
   group.name = "lawn-details";
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   if (tufts.length) {
-    const mesh = new THREE.InstancedMesh(grassTuft(), foliageMaterials().grass, tufts.length);
+    const mesh = new THREE.InstancedMesh(grassTuft(blades), foliageMaterials().grass, tufts.length);
     tufts.forEach((t, i) => {
       q.setFromAxisAngle(up, t.r * 6.28);
       const k = 0.55 + t.r * 0.5 + t.lush * 0.45;

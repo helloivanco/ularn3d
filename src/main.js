@@ -231,6 +231,7 @@ try {
   surfacesReady().then(() => {
     $("loading").classList.add("faded");
     setTimeout(() => ($("loading").hidden = true), reduced ? 0 : 260);
+    world.prepare();
   });
 } catch (error) {
   console.error(error);

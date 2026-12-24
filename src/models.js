@@ -230,7 +230,7 @@ export function hero(character = "Adventurer") {
   const g = heroModel(character);
   // The gold ring at the hero's feet, as since the first build: the eye finds
   // the hero at once among creatures, loot and the cave's gloom.
-  const halo = ring(g, 0xe6c176, 0.38, 0.012);
+  const halo = ring(g, 0xe6d091, 0.38, 0.012);
   halo.name = "hero-ring";
   halo.geometry = geometry("hero-ring", () => new THREE.TorusGeometry(1, 0.022, 4, 56));
   return g;
