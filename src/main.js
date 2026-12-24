@@ -228,7 +228,7 @@ try {
   $("graphics-quality").value = world.quality;
   if (reduced) world.controls.autoRotate = false;
   // Stone, grass and wood pictures first, so the world never shows without them.
-  surfacesReady().then(() => {
+  Promise.all([surfacesReady(3500), world.ready]).then(() => {
     $("loading").classList.add("faded");
     setTimeout(() => ($("loading").hidden = true), reduced ? 0 : 260);
     world.prepare();

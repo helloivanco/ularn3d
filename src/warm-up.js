@@ -39,7 +39,7 @@ export class WarmUp {
     };
     const idle = typeof requestIdleCallback === "function";
     this.handle = idle ? requestIdleCallback(run, this.world.state ? {} : { timeout: 400 }) : setTimeout(run, 50);
-    this.cancel = idle ? cancelIdleCallback : clearTimeout;
+    this.cancel = (handle) => (idle ? cancelIdleCallback(handle) : clearTimeout(handle));
   }
   stop() {
     if (this.handle != null) this.cancel(this.handle);

@@ -92,13 +92,15 @@ test("title renderer batches buildings within its draw-call and triangle budget"
   console.log("Title graphics", metrics);
   expect(metrics.drawCalls).toBeLessThan(160);
   expect(metrics.triangles).toBeGreaterThan(4000);
-  expect(metrics.triangles).toBeLessThan(25000);
+  // Real leaves and needles instead of cones; still a light scene for any GPU.
+  expect(metrics.triangles).toBeLessThan(45000);
   expect(metrics.lights).toBeLessThanOrEqual(6);
   // Image-based light shapes the sculpted hero, creatures and loot.
   expect(metrics.environment).toBe(true);
   expect(metrics.bloom).toBe(false);
   expect(metrics.composer).toBe(false);
-  expect(metrics.shadowMap).toBe(256);
+  // Drawn once while the title stands, so sharp shadows cost nothing per frame.
+  expect(metrics.shadowMap).toBe(2048);
   await page.screenshot({ path: "test-results/optimized-title.png" });
 });
 
@@ -109,9 +111,10 @@ test("town stays within a web GPU budget after the poly and light cuts", async (
   await page.waitForTimeout(400);
   const metrics = await page.evaluate(() => ularnGraphics.metrics());
   console.log("Town graphics", metrics);
-  expect(metrics.drawCalls).toBeLessThan(500);
-  // The sculpted hero and props raise this from ~20k; 80k keeps real headroom.
-  expect(metrics.triangles).toBeLessThan(80000);
+  expect(metrics.drawCalls).toBeLessThan(260);
+  // The forest's leaf cards and the lawn's blades are most of it (about 130k).
+  // They are instanced, so draw calls, the real cost here, stay under 200.
+  expect(metrics.triangles).toBeLessThan(170000);
   expect(metrics.lights).toBeLessThanOrEqual(6);
   // Image-based light shapes the sculpted hero, creatures and loot.
   expect(metrics.environment).toBe(true);

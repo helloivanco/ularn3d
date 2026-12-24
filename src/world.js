@@ -520,7 +520,7 @@ export class World {
     });
     this.setQuality(this.quality, false);
     this.preview();
-    this.invalidate();
+    this.ready = this.buildShaders();
     // Read-only graphics metrics make regressions measurable without a gameplay backdoor.
     // Development builds expose the world for scene inspection tools.
     if (import.meta.env?.DEV) window.__ularnWorld = this;
@@ -714,8 +714,24 @@ export class World {
     cancelAnimationFrame(this.frameRequest);
     this.frameTimer = this.frameRequest = null;
   }
+  /*
+   * Let the driver build the first scene's shaders side by side, off the main
+   * thread, and draw once they are done. Drawing at once would build them one
+   * after another with the page frozen.
+   */
+  async buildShaders() {
+    this.building = true;
+    try {
+      await Promise.race([
+        this.renderer.compileAsync(this.scene, this.camera),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+    } catch {} // the first frame builds whatever is missing
+    this.building = false;
+    this.invalidate();
+  }
   scheduleFrame() {
-    if (this.disposed || document.hidden || this.lost || this.frameTimer != null || this.frameRequest != null) return;
+    if (this.building || this.disposed || document.hidden || this.lost || this.frameTimer != null || this.frameRequest != null) return;
     const idle = performance.now() > this.activeUntil;
     const effectsActive = this.effects.slots.some((slot) => slot.active);
     if (idle && !this.hasMotion && !this.cameraLive && !effectsActive && !this.ambientLife() &&
@@ -1011,7 +1027,7 @@ export class World {
     }
     batch(this.terrain, { castShadow: false });
     // The same country as the game's town, lighter for the title and website.
-    this.outskirts = new Outskirts({ x0: -8, y0: -7, x1: 12, y1: 7 }, { trees: 150, reach: 40, rocks: 30, reeds: 0, volcano: false, sectors: 4, clearing: 0.8 });
+    this.outskirts = new Outskirts({ x0: -8, y0: -7, x1: 12, y1: 7 }, { trees: 150, reach: 40, rocks: 30, reeds: 0, volcano: false, sectors: 2, clearing: 0.8 });
     this.terrain.add(this.outskirts.build());
     this.camera.position.set(21, 20, 26);
     this.controls.target.set(-3, 0, 0);

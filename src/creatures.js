@@ -352,9 +352,11 @@ function serpent(o) {
     const z = (0.5 - t) * len;
     const rr = r * (1 - t * 0.62);
     const seg = S.part(`seg-${i}`, [0, rr, z]);
-    // Overlapping capsules along the body read as one smooth coil.
-    cap(seg, scale, 0, rr * 0.95, z, rr * 2.1, segLen, rr * 1.95, { rot: [Math.PI / 2, 0, 0] });
-    cap(seg, o.belly ?? 0xd8c98f, 0, rr * 0.42, z, rr * 1.4, segLen * 0.9, rr * 0.9, { rot: [Math.PI / 2, 0, 0] });
+    // Overlapping capsules along the body read as one smooth coil. Each turns a
+    // little on its own axis, so no two neighbours' facets share a plane.
+    const twist = (i % 3) * 0.07;
+    cap(seg, scale, 0, rr * 0.95, z, rr * 2.1, segLen, rr * 1.95, { rot: [Math.PI / 2, twist, 0] });
+    cap(seg, o.belly ?? 0xd8c98f, 0, rr * 0.42, z, rr * 1.4, segLen * 0.9, rr * 0.9, { rot: [Math.PI / 2, twist, 0] });
     if (o.band && i % 2 === 0) ball(seg, o.band, 0, rr * 1.78, z, rr * 0.62, rr * 0.16, rr * 0.95);
     if (o.spines && i % 2 === 1) spike(seg, o.spines, 0, rr * 2.0, z, rr * 0.32, rr * 0.9, { rot: [-0.3, 0, 0] });
   }

@@ -170,6 +170,7 @@ test("door clicks resolve one action without leaving queued direction input", as
 test("duplicate equipment keeps the exact equipped slots across reloads", async ({
   page,
 }) => {
+  test.setTimeout(90000); // four page loads, slow without a graphics card
   await start(page);
   const slots = await page.evaluate(() => {
     take(createObject(player.WIELD));
