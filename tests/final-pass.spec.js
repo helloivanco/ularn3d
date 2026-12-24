@@ -113,7 +113,7 @@ test("town stays within a web GPU budget after the poly and light cuts", async (
   console.log("Town graphics", metrics);
   expect(metrics.drawCalls).toBeLessThan(260);
   // The forest's leaf cards and the lawn's blades are most of it (about 130k).
-  // They are instanced, so draw calls, the real cost here, stay under 200.
+  // They are instanced, so draw calls, the real cost here, stay low.
   expect(metrics.triangles).toBeLessThan(170000);
   expect(metrics.lights).toBeLessThanOrEqual(6);
   // Image-based light shapes the sculpted hero, creatures and loot.

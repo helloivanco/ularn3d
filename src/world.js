@@ -720,6 +720,7 @@ export class World {
    * after another with the page frozen.
    */
   async buildShaders() {
+    if (!this.renderer.extensions.has("KHR_parallel_shader_compile")) return this.invalidate();
     this.building = true;
     try {
       await Promise.race([
