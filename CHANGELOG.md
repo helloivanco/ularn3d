@@ -4,6 +4,18 @@ Player-facing notes for **Ularn 3D**. The marketing [What’s New](https://ularn
 
 When shipping a product version, add a short entry here and on `/changelog/`, then bump with `npm version patch|minor|major`.
 
+## 1.15.0 — A world you could touch
+
+- Stone, brick, slate, timber, grass and cobbles are now real surfaces, photographed and measured, with true bumps, joints and wear. They run on from tile to tile without stretching
+- The lantern casts real shadows: walls, creatures, chests and pillars block its light, corners are darker, and damp stone glints as you pass
+- Torches burn on the cave walls and light the stone around them
+- The volcano's floor glows with molten rock deep in its cracks
+- The town has low afternoon sun, long soft shadows, a thick swaying lawn, trees with real leaves and needles, scanned boulders and a rippling lake
+- Creatures and heroes have smoother joints, better proportions, natural colours, and skin, cloth and metal with fine texture. Their ground arrows and your gold ring are unchanged
+- Doors, chests, fountains, altars, stairs and houses are rebuilt with worn edges, iron bands and turned stone
+- Going into the caves, and meeting a creature for the first time, no longer makes the game hesitate: that work is now done ahead of time while nothing is happening
+- Balanced is still the default, still draws nothing while nothing moves, and lowers its resolution by itself if a computer struggles
+
 ## 1.14.2 — Travel that keeps going, caves you can read
 
 - Clicking to travel always takes you at least one step, even with a creature nearby, so you are never stuck. Travel now pauses only when something changes: a creature comes near, moves toward you or follows you, or arrives right beside you (or you are hurt)

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { mat, surface, surfaceLambert, worldMapped } from "./materials.js";
+import { mat, surface, surfaceLambert } from "./materials.js";
+import { foliageMaterials, windUniform, pineCrown, broadCrown, grassTuft } from "./foliage.js";
 
 /*
  * The country around the walled town: a rolling meadow that rises into
@@ -218,7 +219,7 @@ export class Outskirts {
         this.terrainColor(xs[i], zs[j], h, Math.hypot(sx, sz), color);
         colors.set([color.r, color.g, color.b], k * 3);
       }
-    const material = worldMapped(surfaceLambert("grass", 0xffffff, { vertexColors: true }), 0.42);
+    const material = surfaceLambert("grass", 0xffffff, { vertexColors: true });
     // Nine chunks (the town's own in the middle), each culled on its own.
     const cut = (lines, lo, hi) => [0, lines.findIndex((v) => v >= lo), lines.findIndex((v) => v >= hi), lines.length - 1];
     const ci = cut(xs, this.left, this.right), cj = cut(zs, this.top, this.bottom);
@@ -303,18 +304,21 @@ export class Outskirts {
       this.group.add(mesh);
     };
     const pineScale = (t) => 0.8 + t.r * 0.75 + Math.min(0.6, t.d * 0.012);
-    const broadScale = (t) => 0.75 + t.r * 0.6;
-    // Trunk and crown share one mesh per kind: colour lives in the shape,
-    // and each tree only varies its brightness and warmth a little.
-    const wood = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const pine = pineGeometry(), broad = broadleafGeometry();
+    const broadScale = (t) => 1.05 + t.r * 0.75;
+    const bark = new THREE.MeshLambertMaterial({ color: 0x5b4636 });
+    const { pine: needles, broad: leaves } = foliageMaterials();
+    const pine = pineCrown(), broad = broadCrown();
+    const tall = trunkGeometry(0.1, 2.1), short = trunkGeometry(0.12, 1.5);
     const tint = (t, out, warm) => out.setRGB(0.82 + t.r * 0.3 + warm, 0.86 + t.r * 0.26, 0.82 + (1 - t.r) * 0.22 - warm);
     // Sectors around the town, so the camera skips the forest behind it.
     const cz = (this.top + this.bottom) / 2, sectors = this.budget.sectors;
     for (let sector = 0; sector < sectors; sector++) {
       const mine = trees.filter((t) => Math.floor(((Math.atan2(t.z - cz, t.x - this.cx) + Math.PI) / (Math.PI * 2)) * sectors) % sectors === sector);
-      place(pine, wood, mine.filter((t) => t.pine), pineScale, (t, out) => tint(t, out, 0));
-      place(broad, wood, mine.filter((t) => !t.pine), broadScale, (t, out) => tint(t, out, 0.08));
+      const pines = mine.filter((t) => t.pine), broads = mine.filter((t) => !t.pine);
+      place(pine, needles, pines, pineScale, (t, out) => tint(t, out, 0));
+      place(tall, bark, pines, pineScale);
+      place(short, bark, broads, broadScale);
+      place(broad, leaves, broads, broadScale, (t, out) => tint(t, out, 0.08));
     }
     this.treeCount = trees.length;
   }
@@ -327,8 +331,8 @@ export class Outskirts {
       if (!shore && roll > 0.18 + smooth(30, 55, d) * 0.4) return null;
       return { h: this.height(x, z), d };
     });
-    const geometry = new THREE.DodecahedronGeometry(0.5, 0);
-    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rocks.length);
+    const geometry = boulderGeometry();
+    const mesh = new THREE.InstancedMesh(geometry, surfaceLambert("rock", 0xffffff), rocks.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
     rocks.forEach((r, i) => {
       const k = 0.4 + r.r * 1.1 + smooth(25, 55, r.d) * 1.5;
@@ -336,7 +340,7 @@ export class Outskirts {
       q.setFromEuler(e);
       m.compose(new THREE.Vector3(r.x, r.h - 0.1 * k, r.z), q, new THREE.Vector3(k * 1.2, k * 0.75, k));
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, c.setRGB(0.5 + r.r * 0.12, 0.53 + r.r * 0.1, 0.48 + r.r * 0.08));
+      mesh.setColorAt(i, c.setRGB(0.95 + r.r * 0.3, 1.02 + r.r * 0.28, 1.08 + r.r * 0.24));
     });
     mesh.computeBoundingSphere();
     this.group.add(mesh);
@@ -385,6 +389,7 @@ export class Outskirts {
   }
   /* Drift the smoke; called with the world clock while frames are drawn. */
   animate(time) {
+    windUniform.value = time;
     if (!this.smoke) return;
     for (const sprite of this.smoke.children) {
       const k = sprite.userData.rise;
@@ -403,53 +408,17 @@ export class Outskirts {
   }
 }
 
-/* Paint a geometry one colour (vertex colours), non-indexed for merging. */
-function painted(g, r, gr, b) {
-  const flat = g.index ? g.toNonIndexed() : g;
-  const colors = new Float32Array(flat.attributes.position.count * 3);
-  for (let v = 0; v < flat.attributes.position.count; v++) colors.set([r, gr, b], v * 3);
-  flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  return flat;
-}
-/* Three tiers of needles, darker below, on a short trunk, as one geometry. */
-function pineGeometry() {
-  const parts = [painted(trunkGeometry(0.11, 0.55), 0.3, 0.23, 0.17)];
-  const tiers = [[0.78, 1.15, 0.95, 0.72], [0.6, 1.0, 1.55, 0.86], [0.4, 0.85, 2.1, 1]];
-  tiers.forEach(([r, h, y, shade], i) => {
-    const g = new THREE.ConeGeometry(r, h, 7, 1);
-    g.rotateY(i * 0.6);
-    g.translate(0, y, 0);
-    const colors = new Float32Array(g.attributes.position.count * 3);
-    for (let v = 0; v < g.attributes.position.count; v++) {
-      const top = (g.attributes.position.getY(v) - (y - h / 2)) / h;
-      const k = shade * (0.72 + top * 0.35);
-      colors.set([k * 0.17, k * 0.36, k * 0.24], v * 3);
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    parts.push(g.toNonIndexed());
-  });
-  return mergeGeometries(parts);
-}
-/* A rounded crown of leaves in three lumps, on a trunk. */
-function broadleafGeometry() {
-  const parts = [painted(trunkGeometry(0.12, 1.05), 0.33, 0.25, 0.18)];
-  for (const [x, y, z, r, detail] of [[0, 1.45, 0, 0.82, 1], [0.34, 1.85, -0.18, 0.56, 0], [-0.3, 1.78, 0.24, 0.5, 0]]) {
-    const g = new THREE.IcosahedronGeometry(r, detail);
-    const pos = g.attributes.position;
-    for (let v = 0; v < pos.count; v++) {
-      const k = 0.88 + hash(pos.getX(v) * 9.1, pos.getZ(v) * 7.3 + pos.getY(v)) * 0.22;
-      pos.setXYZ(v, pos.getX(v) * k, pos.getY(v) * k * 0.86, pos.getZ(v) * k);
-    }
-    g.translate(x, y, z);
-    const colors = new Float32Array(pos.count * 3);
-    for (let v = 0; v < pos.count; v++) {
-      const k = 0.7 + ((pos.getY(v) - (y - r)) / (2 * r)) * 0.4;
-      colors.set([k * 0.27, k * 0.42, k * 0.15], v * 3);
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    parts.push(g.index ? g.toNonIndexed() : g);
+/* A weathered boulder: a ball pushed in and out by noise. */
+function boulderGeometry() {
+  const g = new THREE.SphereGeometry(0.5, 14, 10);
+  const at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i);
+    const k = 0.72 + fbm(x * 3.4 + y * 2.1 + 5, z * 3.4 - y * 1.7 + 9) * 0.62;
+    at.setXYZ(i, x * k, y * k, z * k);
   }
-  return mergeGeometries(parts);
+  g.computeVertexNormals();
+  return g;
 }
 function trunkGeometry(r, h) {
   const g = new THREE.CylinderGeometry(r * 0.7, r, h, 6, 1, true);
@@ -491,7 +460,7 @@ function metricUV(g, around, tall) {
 }
 export function townWallworks(bounds, wallTop) {
   const { x0, x1, y0, y1 } = bounds;
-  const stone = surface("stone", 0x9eaa9e);
+  const stone = surface("masonry", 0xc9c9bd);
   const pieces = new Map();
   const add = (material, geometry) => {
     if (!pieces.has(material)) pieces.set(material, []);
@@ -548,49 +517,40 @@ export function townWallworks(bounds, wallTop) {
  * `tiles` are open grass tiles away from paths and buildings. Low enough
  * never to hide an item or the hero's feet.
  */
-export function lawnDetails(tiles, seed = 5) {
+export function lawnDetails(tiles, { density = 1, blades = 7, seed = 5, height = () => -0.012 } = {}) {
   const tufts = [], flowers = [];
   tiles.forEach((t, i) => {
     const r = hash(t.x + seed, t.y - seed);
-    if (r < 0.42) {
-      const n = 1 + Math.floor(hash(t.y, t.x) * 3);
-      for (let k = 0; k < n; k++)
-        tufts.push({ x: t.x + (hash(t.x + k, t.y * 1.3) - 0.5) * 0.8, z: t.y + (hash(t.y + k, t.x * 0.7) - 0.5) * 0.8, r: hash(i, k) });
-    }
-    if (r > 0.9) {
+    // Thicker and thinner patches, never bare and never even.
+    const lush = fbm(t.x * 0.33 + seed, t.y * 0.33 - seed);
+    const n = Math.round(density * (4 + lush * 14));
+    for (let k = 0; k < n; k++)
+      tufts.push({ x: t.x + hash(t.x * 3.1 + k, t.y * 1.3) - 0.5, z: t.y + hash(t.y * 2.3 + k, t.x * 0.7) - 0.5, r: hash(i, k * 1.7), lush });
+    if (r > 0.86) {
       const hue = [0.13, 0.75, 0.0, 0.58][Math.floor(hash(t.x * 2, t.y) * 4)];
-      for (let k = 0; k < 5; k++)
-        flowers.push({ x: t.x + (hash(k, t.x + 0.3) - 0.5) * 0.55, z: t.y + (hash(t.y + 0.7, k) - 0.5) * 0.55, r: hash(k + i, 3), hue });
+      for (let k = 0; k < 7; k++)
+        flowers.push({ x: t.x + (hash(k, t.x + 0.3) - 0.5) * 0.8, z: t.y + (hash(t.y + 0.7, k) - 0.5) * 0.8, r: hash(k + i, 3), hue });
     }
   });
   const group = new THREE.Group();
   group.name = "lawn-details";
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   if (tufts.length) {
-    const blades = [];
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const g = new THREE.ConeGeometry(0.016, 0.13 + (i % 3) * 0.04, 3, 1);
-      g.translate(0, 0.065, 0);
-      g.rotateZ(Math.cos(a) * 0.26);
-      g.rotateX(Math.sin(a) * 0.26);
-      g.translate(Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03);
-      blades.push(g.toNonIndexed());
-    }
-    const mesh = new THREE.InstancedMesh(mergeGeometries(blades), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), tufts.length);
+    const mesh = new THREE.InstancedMesh(grassTuft(blades), foliageMaterials().grass, tufts.length);
     tufts.forEach((t, i) => {
       q.setFromAxisAngle(up, t.r * 6.28);
-      const k = 0.8 + t.r * 0.6;
-      m.compose(new THREE.Vector3(t.x, -0.01, t.z), q, new THREE.Vector3(k, k, k));
+      const k = 0.55 + t.r * 0.5 + t.lush * 0.45;
+      m.compose(new THREE.Vector3(t.x, height(t.x, t.z), t.z), q, new THREE.Vector3(k, k, k));
       mesh.setMatrixAt(i, m);
-      // Darker than they look in isolation: the town sun is strong.
-      mesh.setColorAt(i, c.setHSL(0.22 + t.r * 0.05, 0.5, 0.15 + t.r * 0.05));
+      mesh.setColorAt(i, c.setHSL(0.19 + t.r * 0.055, 0.42, 0.17 + t.r * 0.07));
     });
+    mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
+    mesh.raycast = () => {};
     group.add(mesh);
   }
   if (flowers.length) {
-    const blossom = new THREE.IcosahedronGeometry(0.035, 0).translate(0, 0.11, 0);
+    const blossom = new THREE.IcosahedronGeometry(0.024, 0).scale(1, 0.55, 1).translate(0, 0.14, 0);
     const mesh = new THREE.InstancedMesh(blossom, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), flowers.length);
     flowers.forEach((f, i) => {
       m.compose(new THREE.Vector3(f.x, -0.01 + f.r * 0.04, f.z), q.identity(), new THREE.Vector3(1, 1, 1));

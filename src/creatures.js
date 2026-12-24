@@ -18,14 +18,16 @@ const cone = (s, hex, x, y, z, r, h, o = {}) => s.add(P.cone(), hex, { at: [x, y
 const spike = (s, hex, x, y, z, r, h, o = {}) => s.add(P.spike(), hex, { at: [x, y, z], size: [r, h, r], ...o });
 const box = (s, hex, x, y, z, w, h, d, o = {}) => s.add(P.box(), hex, { at: [x, y, z], size: [w, h, d], ...o });
 
-function eyes(s, x, y, z, r, { iris = 0x1b1512, glow = null, gap = 1, spread = 0.12 } = {}) {
+function eyes(s, x, y, z, size, { iris = 0x1b1512, glow = null, gap = 1, spread = 0.12 } = {}) {
+  const r = size * (glow != null ? 0.72 : 0.8);
+  z += (size - r) * 0.35; // smaller eyes sit as far forward in the head
   for (const side of [-1, 1]) {
     const ex = x + side * spread * gap;
     if (glow != null) {
       ball(s, glow, ex, y, z, r, r, r * 0.6, { finish: "glow" });
     } else {
-      ball(s, 0xf3eee2, ex, y, z, r, r, r * 0.7, { finish: "gloss" });
-      ball(s, iris, ex, y, z + r * 0.42, r * 0.58, r * 0.58, r * 0.4, { finish: "gloss" });
+      ball(s, 0xb9ad97, ex, y, z, r, r * 0.86, r * 0.7, { finish: "gloss" });
+      ball(s, iris, ex, y, z + r * 0.42, r * 0.66, r * 0.66, r * 0.4, { finish: "gloss" });
     }
   }
 }
@@ -64,9 +66,9 @@ function humanoid(o) {
   const h = o.h ?? 0.9;
   const bulk = o.bulk ?? 1;
   const S = new Sculpt("creature");
-  const legH = h * (o.legs ?? 0.31);
-  const torsoH = h * 0.35;
-  const headR = h * 0.14 * (o.head ?? 1);
+  const legH = h * (o.legs ?? 0.37);
+  const torsoH = h * 0.36;
+  const headR = h * 0.116 * (o.head ?? 1);
   const w = 0.16 * bulk * (h / 0.9);
   const hipY = legH;
   const shoulderY = hipY + torsoH;
@@ -350,9 +352,11 @@ function serpent(o) {
     const z = (0.5 - t) * len;
     const rr = r * (1 - t * 0.62);
     const seg = S.part(`seg-${i}`, [0, rr, z]);
-    // Overlapping capsules along the body read as one smooth coil.
-    cap(seg, scale, 0, rr * 0.95, z, rr * 2.1, segLen, rr * 1.95, { rot: [Math.PI / 2, 0, 0] });
-    cap(seg, o.belly ?? 0xd8c98f, 0, rr * 0.42, z, rr * 1.4, segLen * 0.9, rr * 0.9, { rot: [Math.PI / 2, 0, 0] });
+    // Overlapping capsules along the body read as one smooth coil. Each turns a
+    // little on its own axis, so no two neighbours' facets share a plane.
+    const twist = (i % 3) * 0.07;
+    cap(seg, scale, 0, rr * 0.95, z, rr * 2.1, segLen, rr * 1.95, { rot: [Math.PI / 2, twist, 0] });
+    cap(seg, o.belly ?? 0xd8c98f, 0, rr * 0.42, z, rr * 1.4, segLen * 0.9, rr * 0.9, { rot: [Math.PI / 2, twist, 0] });
     if (o.band && i % 2 === 0) ball(seg, o.band, 0, rr * 1.78, z, rr * 0.62, rr * 0.16, rr * 0.95);
     if (o.spines && i % 2 === 1) spike(seg, o.spines, 0, rr * 2.0, z, rr * 0.32, rr * 0.9, { rot: [-0.3, 0, 0] });
   }
@@ -738,11 +742,15 @@ SPECIES[65] = () => humanoid({ h: 1.4, bulk: 1.2, skin: 0xd84a1a, cloth: 0x5a0e0
 SPECIES[66] = () => humanoid({ h: 0.7, skin: 0x7fa03a, cloth: 0x6a4a2a, ears: "pointy", tusks: true, offhand: "sack", weapon: "dagger", iris: 0xffd400, hat: "hood", hatColor: 0x4a3a24, face: 0x7fa03a });
 
 const templates = new Map();
+/* Sculpt a species ahead of time: the first one takes some 25 ms. */
+export function prepareCreature(id) {
+  if (!SPECIES[id]) return false;
+  if (!templates.has(id)) templates.set(id, SPECIES[id]());
+  return true;
+}
 /* A sculpted model for a creature species, or null for an unknown id. */
 export function creatureModel(id) {
-  const make = SPECIES[id];
-  if (!make) return null;
-  if (!templates.has(id)) templates.set(id, make());
+  if (!prepareCreature(id)) return null;
   const model = templates.get(id).clone(true);
   model.userData.creature = { ...templates.get(id).userData.creature, phase: hash(templates.size + Math.random() * 1000) * 10 };
   model.userData.species = id;

@@ -12,7 +12,7 @@ Explore the town of Ularn, visit its landmarks, and prepare for the caves below.
 
 Descend into the dungeon and uncover its passages one turn at a time.
 
-![Dungeon gameplay: the adventurer's lantern lights a cave room with an orc, a gnome and a lemming while the passages beyond fall into darkness, with the minimap and action controls](docs/screenshots/feedback-dungeon.png)
+![Dungeon gameplay: the lantern lights a stone cave room with creatures, chests and a fountain, with the minimap and action controls](docs/screenshots/feedback-dungeon.png)
 
 ## Windows desktop
 
@@ -49,7 +49,7 @@ The objective is to retrieve the potion of cure dianthroritis from Volcano 5 and
 
 ## Graphics
 
-The world uses a more overhead camera, locally generated textures, detailed town buildings, class-specific heroes, torch lighting, soft shadows, fog, and optional bloom. Most monsters use the engine’s bundled species sprites, animate between tiles, mirror with facing, and show a small direction marker. The 3D lemming uses an original generated natural rodent illustration in `public/art/monsters/lemming.png`; its [generation prompt](docs/art/lemming.prompt.md) is preserved. Its engine attributes and behavior, and the classic edition’s `m1u.png` sprite, remain unchanged. Monster artwork is single-view with facing mirrors, rather than eight-direction animation sheets. Floor loot uses original generated sprites in `public/art/items/` for weapons, armor, rings, the full potion and scroll tables, artifacts, gems, and gold; their [generation prompts](docs/art/items.prompt.md) are preserved. Those sprites face the camera and mirror as the view orbits, while classic `o{id}.png` tiles and engine item rules stay unchanged. Dungeon creatures pursue and attack on player turns; the world remains turn-based. Foreground walls lower near the hero.
+The world uses a more overhead camera, photo-scanned stone, timber, slate and grass, detailed town buildings, class-specific heroes, a lantern and wall torches that cast shadows, haze over the hills, and optional bloom. Most monsters use the engine’s bundled species sprites, animate between tiles, mirror with facing, and show a small direction marker. The 3D lemming uses an original generated natural rodent illustration in `public/art/monsters/lemming.png`; its [generation prompt](docs/art/lemming.prompt.md) is preserved. Its engine attributes and behavior, and the classic edition’s `m1u.png` sprite, remain unchanged. Monster artwork is single-view with facing mirrors, rather than eight-direction animation sheets. Floor loot uses original generated sprites in `public/art/items/` for weapons, armor, rings, the full potion and scroll tables, artifacts, gems, and gold; their [generation prompts](docs/art/items.prompt.md) are preserved. Those sprites face the camera and mirror as the view orbits, while classic `o{id}.png` tiles and engine item rules stay unchanged. Dungeon creatures pursue and attack on player turns; the world remains turn-based. Foreground walls lower near the hero.
 
 A large symbol map stays visible without a legend. Health, mana, commands, and the journal share a compact bottom bar. Inventory can remain pinned, and timed buffs and ailments appear down the right edge. The expedition/child-cure quest card has been removed.
 
@@ -61,7 +61,7 @@ Enable Sound in the top bar for separate weapon-family sounds and distinct synth
 
 The interface uses 35 original SVG icons with consistent strokes and sizing, distinct class emblems, and a matching Ularn sigil and favicon. Equipment and action icons stay sharp on desktop and phone displays.
 
-Open **Menu → Graphics** to choose Cinematic or Balanced. Balanced is the default on all devices; it reduces rendering resolution, never allocates bloom, skips the reflection environment, uses cheaper shadows and fewer dynamic lights, raises cave ambient/fill so floors stay readable without torch or hero point lights, skips MSAA, uses display-synced frames while the camera or scene is moving, and stops drawing after the scene settles. Shared boxes, wall instances, orbs, and ground rings use low-segment geometry because the overhead camera cannot see denser meshes. Cinematic adds a half-resolution bloom pass, MSAA, image-based lighting, and a higher pixel ratio; settled title and cinematic idle scenes run at 12 FPS. Hidden windows stop rendering. The setting persists on this device. Camera gestures do not consume turns. Compact portrait and landscape layouts keep essential meters, menus, and game controls reachable. Enter or Space activates a focused interface button. The title scene batches building geometry by material. Reduced-motion preferences are respected. If the browser loses its graphics context, gameplay input pauses, a save is attempted, and rendering recovers when the context returns.
+Open **Menu → Graphics** to choose Cinematic or Balanced. Balanced is the default on all devices; it reduces rendering resolution, never allocates bloom, draws the town's shadows once per visit, plants a thinner lawn, uses diffuse-only ground, uses display-synced frames while the camera or scene is moving, and stops drawing after the scene settles. Shared boxes, wall instances, orbs, and ground rings use low-segment geometry because the overhead camera cannot see denser meshes. Cinematic adds a half-resolution bloom pass, MSAA, image-based lighting, and a higher pixel ratio; settled title and cinematic idle scenes run at 12 FPS. Hidden windows stop rendering. The setting persists on this device. Camera gestures do not consume turns. Compact portrait and landscape layouts keep essential meters, menus, and game controls reachable. Enter or Space activates a focused interface button. The title scene batches building geometry by material. Reduced-motion preferences are respected. If the browser loses its graphics context, gameplay input pauses, a save is attempted, and rendering recovers when the context returns.
 
 ## Saves
 
@@ -119,6 +119,6 @@ Tests cover character creation, movement, inventory, save/load, dungeon entry, c
 
 ## Attribution
 
-Original Ularn by Phil Cordier, descended from Noah Morgan's Larn. This project vendors Jason Primeau's JavaScript Larn/Ularn 12.5.4, build 613, from <https://github.com/primeau/Larn> (retrieved September 16, 2026). Its MIT license is preserved at `public/engine/LICENSE`. Vendor library notices remain in their original files. Three.js is MIT-licensed.
+Original Ularn by Phil Cordier, descended from Noah Morgan's Larn. This project vendors Jason Primeau's JavaScript Larn/Ularn 12.5.4, build 613, from <https://github.com/primeau/Larn> (retrieved September 16, 2026). Its MIT license is preserved at `public/engine/LICENSE`. Vendor library notices remain in their original files. Three.js is MIT-licensed. Surface scans are from Poly Haven (CC0); see [docs/art/surfaces.md](docs/art/surfaces.md).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the engine/presentation boundary.

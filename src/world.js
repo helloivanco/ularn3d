@@ -4,16 +4,19 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { mat, surface, surfaceLambert, surfaceBasic, noise, setTextureAnisotropy, worldMapped } from "./materials.js";
+import { mat, surface, surfaceLambert, surfaceBasic, noise, setTextureAnisotropy, onSurfaceLoaded, surfaceTextures } from "./materials.js";
 import { monsterSprite, faceMonster, monsterArtMetrics, releaseMonsterArtResources } from "./monster-art.js";
 import { itemSprite, faceItem, itemArtMetrics, releaseItemArtResources } from "./item-art.js";
 import { CombatEffects } from "./combat-effects.js";
 import { creatureModel, animateCreature } from "./creatures.js";
 import { lootModel, animateLoot } from "./loot.js";
 import { Impacts } from "./impacts.js";
-import { caveUniforms } from "./cave-shade.js";
+import { caveUniforms, CAVE_SHADE } from "./cave-shade.js";
+import { WarmUp } from "./warm-up.js";
+import { releaseGrain } from "./kit.js";
+import { LanternField } from "./lantern-field.js";
+import { skyDome, reflectionScene, HAZE, SUN } from "./sky.js";
 import { Outskirts, lawnDetails, townWallworks } from "./outskirts.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
@@ -33,6 +36,8 @@ import {
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FLOOR_LIMIT = 40 * 32;
+/* Radius of the shadow a solid object throws in the lantern light, by engine id. */
+const SHADE = { 1: 0.32, 2: 0.26, 7: 0.36, 8: 0.24, 11: 0.24, 17: 0.36, 44: 0.27, 79: 0.26 };
 /* North-aligned default: pure +Z offset looks toward game north (−Z / −map Y). */
 const GAME_CAMERA_Y = 15.5;
 const GAME_CAMERA_DIST = Math.hypot(2.8, 8.5);
@@ -169,8 +174,10 @@ export class World {
       this.quality = localStorage.getItem("ularn3d.quality") || this.quality;
     } catch {}
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x112c32);
-    this.scene.fog = new THREE.FogExp2(0x112c32, 0.022);
+    this.scene.background = new THREE.Color(HAZE);
+    this.scene.fog = new THREE.FogExp2(HAZE, 0.0085);
+    this.sky = skyDome();
+    this.scene.add(this.sky);
     this.camera = new THREE.PerspectiveCamera(
       37,
       innerWidth / innerHeight,
@@ -188,17 +195,20 @@ export class World {
     });
     this.renderer.shadowMap.enabled = true;
     this.renderer.info.autoReset = false;
+    // Asking after each shader's errors makes the browser wait for it to build.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
-    this.environment = null;
+    this.environments = null;
     this.resolutionScale = 1;
     this.governor = { window: [], live: false, calm: 0 };
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     setTextureAnisotropy(Math.min(8, maxAniso));
+    onSurfaceLoaded(() => this.invalidate());
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, {
       enableDamping: !this.reduced,
@@ -212,7 +222,7 @@ export class World {
     this.ambient = new THREE.HemisphereLight(0xc4e4eb, 0x32422c, 1.65);
     this.scene.add(this.ambient);
     this.sun = new THREE.DirectionalLight(0xffd499, 3.9);
-    this.sun.position.set(-12, 24, 8);
+    this.sun.position.copy(SUN).multiplyScalar(34);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(this.quality === "cinematic" ? 2048 : 1024, this.quality === "cinematic" ? 2048 : 1024);
     Object.assign(this.sun.shadow.camera, {
@@ -229,6 +239,7 @@ export class World {
     this.fill = new THREE.DirectionalLight(0x78b9cf, 1.1);
     this.fill.position.set(10, 10, -10);
     this.scene.add(this.fill);
+    this.field = new LanternField(this.scene);
     this.terrain = new THREE.Group();
     this.props = new THREE.Group();
     this.actors = new THREE.Group();
@@ -258,10 +269,10 @@ export class World {
     this.aimGrid.visible = false;
     this.aimGrid.frustumCulled = false;
     this.scene.add(this.aimGrid);
-    const floorGeo = new THREE.BoxGeometry(0.993, 0.18, 0.993);
+    const floorGeo = new THREE.BoxGeometry(1, 0.18, 1);
     this.floor = new THREE.InstancedMesh(
       floorGeo,
-      surface("stone", 0xffffff),
+      surface("path", 0xffffff),
       FLOOR_LIMIT,
     );
     this.floor.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -280,12 +291,12 @@ export class World {
     const wallGeo = new THREE.BoxGeometry(1, 1, 1);
     this.walls = new THREE.InstancedMesh(
       wallGeo,
-      surface("stone", 0x99aba7),
+      surface("masonry", 0x99aba7),
       FLOOR_LIMIT,
     );
     this.caps = new THREE.InstancedMesh(
       wallGeo,
-      surface("stone", 0xb2bbad),
+      surface("masonry", 0xb2bbad),
       FLOOR_LIMIT,
     );
     for (const mesh of [this.walls, this.caps]) {
@@ -319,10 +330,25 @@ export class World {
     this.scene.add(this.marker);
     // Clear, slightly green water: the lake bed's sand and depth show through,
     // so the shore reads as shallows rather than a hole cut in the meadow.
-    this.waterMaterial = mat(0x2a5f63, { metalness: 0.1, roughness: 0.1, transparent: true, opacity: 0.74 });
+    this.waterMaterial = mat(0x1d4a50, { metalness: 0.15, roughness: 0.17, transparent: true, opacity: 0.8, envMapIntensity: 3 });
     this.waterTime = { value: 0 };
     this.waterMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.waterTime = this.waterTime;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vRipple;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvRipple = (modelMatrix * vec4(transformed, 1.0)).xz;");
+      // Crossing ripples bend the sky's reflection.
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vRipple;\nuniform float waterTime;")
+        .replace("#include <normal_fragment_maps>", `
+          vec2 slope = vec2(0.0);
+          for (int i = 0; i < 5; i++) {
+            float k = 1.3 + float(i) * 1.45, a = float(i) * 2.4;
+            vec2 way = vec2(cos(a), sin(a));
+            slope += way * cos(dot(vRipple, way) * k + waterTime * (0.7 + float(i) * 0.23)) * 0.055;
+          }
+          normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);`)
+        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.rgb = min(gl_FragColor.rgb, vec3(12.0));");
       shader.vertexShader = "uniform float waterTime;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace(
         "#include <begin_vertex>",
@@ -443,9 +469,10 @@ export class World {
       window.dispatchEvent(new Event("ularn:graphics-lost"));
     });
     listen(canvas, "webglcontextrestored", () => {
-      this.environment = null;
+      this.environments = null;
       this.applyGpuQuality();
       this.lost = false;
+      this.warmUp?.start();
       this.resize();
       this.invalidate();
       window.dispatchEvent(new Event("ularn:graphics-restored"));
@@ -493,7 +520,7 @@ export class World {
     });
     this.setQuality(this.quality, false);
     this.preview();
-    this.invalidate();
+    this.ready = this.buildShaders();
     // Read-only graphics metrics make regressions measurable without a gameplay backdoor.
     // Development builds expose the world for scene inspection tools.
     if (import.meta.env?.DEV) window.__ularnWorld = this;
@@ -687,8 +714,25 @@ export class World {
     cancelAnimationFrame(this.frameRequest);
     this.frameTimer = this.frameRequest = null;
   }
+  /*
+   * Let the driver build the first scene's shaders side by side, off the main
+   * thread, and draw once they are done. Drawing at once would build them one
+   * after another with the page frozen.
+   */
+  async buildShaders() {
+    if (!this.renderer.extensions.has("KHR_parallel_shader_compile")) return this.invalidate();
+    this.building = true;
+    try {
+      await Promise.race([
+        this.renderer.compileAsync(this.scene, this.camera),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+    } catch {} // the first frame builds whatever is missing
+    this.building = false;
+    this.invalidate();
+  }
   scheduleFrame() {
-    if (this.disposed || document.hidden || this.lost || this.frameTimer != null || this.frameRequest != null) return;
+    if (this.building || this.disposed || document.hidden || this.lost || this.frameTimer != null || this.frameRequest != null) return;
     const idle = performance.now() > this.activeUntil;
     const effectsActive = this.effects.slots.some((slot) => slot.active);
     if (idle && !this.hasMotion && !this.cameraLive && !effectsActive && !this.ambientLife() &&
@@ -741,9 +785,15 @@ export class World {
     releaseItemArtResources(clearArtCache);
     this.sun.shadow.dispose();
     this.disposeComposer();
-    this.environment?.dispose();
-    this.environment = null;
+    this.dropEnvironments();
+    surfaceTextures().forEach((texture) => texture.dispose());
+    releaseGrain();
+    this.field.release();
     this.scene.environment = null;
+  }
+  /* Once the pictures are in: prepare the caves and creatures between frames. */
+  prepare() {
+    (this.warmUp ||= new WarmUp(this)).start();
   }
   bindHero() {
     this.heroBody = this.player.getObjectByName("body");
@@ -756,6 +806,13 @@ export class World {
     this.heroHead = this.player.getObjectByName("head");
     if (this.heroBody) this.heroBody.userData.restY ??= this.heroBody.position.y;
     this.heroWeaponKey = null;
+    this.heroShadow();
+  }
+  /* Balanced draws the town's shadows once, so a walking hero's would be left
+   * behind; there the soft blob underfoot is enough. */
+  heroShadow() {
+    const cast = this.quality === "cinematic";
+    this.player.traverse((o) => { if (o.isMesh) o.castShadow = cast && o.name !== "contact-shadow" && o.name !== "hero-ring"; });
   }
   syncHeroWeapon(state) {
     const grip = this.heroWeapon;
@@ -767,13 +824,22 @@ export class World {
     fillWieldedWeapon(grip, weapon);
     // Unique 3D grip meshes only — no tiny floor-art plate stuck on the blade.
   }
-  buildEnvironment() {
-    const pmrem = new THREE.PMREMGenerator(this.renderer),
-      environment = new RoomEnvironment();
-    this.environment?.dispose();
-    this.environment = pmrem.fromScene(environment, 0.04);
-    environment.dispose();
+  /* What shiny things reflect: open sky in town, a torchlit cave below. */
+  buildEnvironments() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const bake = (kind) => {
+      const scene = reflectionScene(kind);
+      const baked = pmrem.fromScene(scene, 0.02);
+      scene.children[0].geometry.dispose();
+      scene.children[0].material.dispose();
+      return baked;
+    };
+    this.environments = { town: bake("town"), cave: bake("cave") };
     pmrem.dispose();
+  }
+  dropEnvironments() {
+    if (this.environments) for (const baked of Object.values(this.environments)) baked.dispose();
+    this.environments = null;
   }
   disposeComposer() {
     if (!this.composer) {
@@ -814,15 +880,21 @@ export class World {
     const town = !this.state || this.state.level === 0;
     const volcano = this.state?.level > 15;
     if (town) {
-      this.ambient.intensity = 1.75;
-      this.sun.intensity = 4.15;
-      this.fill.intensity = 1.25;
+      // A low warm sun against cool open shade.
+      this.ambient.color.set(0xa9c6e2);
+      this.ambient.groundColor.set(0x59603c);
+      this.ambient.intensity = 1.6;
+      this.sun.intensity = 5.4;
+      this.fill.intensity = 0.35;
       this.sun.visible = true;
       this.fill.visible = true;
-      if (this.scene.fog) this.scene.fog.density = 0.02;
+      if (this.scene.fog) this.scene.fog.density = 0.0085;
     } else {
       /* Dungeon light: ambient only, no directional/point lights or fog. The
-       * hero's lantern pool (cave-shade.js) darkens the cave with distance. */
+       * hero's lantern and the wall torches (cave-shade.js, lantern-field.js)
+       * light the cave and cast its shadows. */
+      this.ambient.color.set(0xd9dde2);
+      this.ambient.groundColor.set(0x5a5148);
       this.ambient.intensity = cinematic ? 1.85 : 1.7;
       this.sun.intensity = 0;
       this.fill.intensity = 0;
@@ -836,9 +908,10 @@ export class World {
     this.applyEnvironmentLevel();
   }
   applyEnvironmentLevel() {
-    if (!this.scene.environment) return;
+    if (!this.environments) return;
     const town = !this.state || this.state.level === 0;
-    this.scene.environmentIntensity = town ? (this.quality === "cinematic" ? 0.32 : 0.26) : 0.85;
+    this.scene.environment = this.environments[town ? "town" : "cave"].texture;
+    this.scene.environmentIntensity = town ? 0.5 : 0.9;
   }
   disablePointLights() {
     this.playerLight.visible = false;
@@ -855,8 +928,9 @@ export class World {
     this.targetPixelRatio = Math.min(devicePixelRatio || 1, cinematic ? 2 : 1.5);
     this.renderer.setPixelRatio(this.targetPixelRatio * this.resolutionScale);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = cinematic ? THREE.PCFShadowMap : THREE.BasicShadowMap;
-    this.sun.shadow.mapSize.set(cinematic ? 2048 : 256, cinematic ? 2048 : 256);
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Balanced draws the town's shadows once per visit, so their size is free.
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
     if (cinematic) {
@@ -868,46 +942,29 @@ export class World {
     // Image-based light gives sculpted creatures, the hero and loot their form
     // and sheen. It is the same everywhere and at every zoom; cave floors and
     // walls are unlit and ignore it.
-    if (!this.environment) this.buildEnvironment();
-    this.scene.environment = this.environment.texture;
+    if (!this.environments) this.buildEnvironments();
     this.applyEnvironmentLevel();
-    // Walls and floors filled the shadow pass on every walk frame. Balanced keeps
-    // the hero silhouette only; cinematic restores full contact shadows.
-    this.walls.castShadow = cinematic;
-    this.caps.castShadow = cinematic;
-    this.floor.receiveShadow = cinematic;
-    this.grassFloor.receiveShadow = cinematic;
-    this.walls.receiveShadow = cinematic;
-    this.caps.receiveShadow = cinematic;
+    this.heroShadow();
     this.applyFloorMaterials();
     this.applyLevelLighting();
     this.composer?.setPixelRatio(this.renderer.getPixelRatio());
     this.markShadowUpdate();
   }
   floorSurface(kind, color) {
-    const dungeon = this.state && this.state.level !== 0;
-    if (dungeon) return surfaceBasic(kind, color);
-    const material = this.quality === "cinematic"
-      ? surface(kind, color)
-      : surfaceLambert(kind, color);
-    return kind === "grass" ? worldMapped(material, 0.42) : material;
+    if (this.state && this.state.level !== 0) return surfaceBasic(kind, color);
+    return this.quality === "cinematic" ? surface(kind, color) : surfaceLambert(kind, color);
   }
   applyFloorMaterials() {
-    if (!this.state) {
-      this.floor.material = this.floorSurface("stone", 0xffffff);
-      this.grassFloor.material = this.floorSurface("grass", 0xffffff);
-      this.walls.material = this.floorSurface("stone", 0x99aba7);
-      this.caps.material = this.floorSurface("stone", 0xb2bbad);
-      return;
-    }
-    const volcano = this.state.level > 15;
-    this.floor.material = this.floorSurface(
-      "stone",
-      this.state.level === 0 ? 0xffffff : volcano ? 0xa77b62 : 0xc0c8c3,
-    );
+    const level = this.state?.level ?? 0;
+    const volcano = level > 15;
+    this.floor.material = this.floorSurface(level === 0 ? "path" : volcano ? "lava" : "floor", volcano ? 0xb08a78 : 0xffffff);
     this.grassFloor.material = this.floorSurface("grass", 0xffffff);
-    this.walls.material = this.floorSurface("stone", 0x99aba7);
-    this.caps.material = this.floorSurface("stone", 0xb2bbad);
+    const wall = level === 0 ? "masonry" : volcano ? "rock" : "wall";
+    this.walls.material = this.floorSurface(wall, volcano ? 0xb0988c : level ? 0xe6e8e4 : 0xc9c9bd);
+    this.caps.material = this.floorSurface(wall, volcano ? 0x8c7468 : level ? 0xa9aeab : 0xd6d5c6);
+    // The town's stone and lawn catch shadows; caves have their own (lantern-field.js).
+    for (const mesh of [this.floor, this.grassFloor, this.walls, this.caps]) mesh.receiveShadow = level === 0;
+    this.walls.castShadow = this.caps.castShadow = level === 0;
   }
   markShadowUpdate() {
     this.renderer.shadowMap.needsUpdate = true;
@@ -925,6 +982,7 @@ export class World {
       try {
         localStorage.setItem("ularn3d.quality", this.quality);
       } catch {}
+    this.warmUp?.start();
     this.resize();
   }
   resize() {
@@ -938,14 +996,15 @@ export class World {
   }
   preview() {
     // The lawn fills the outskirts' town rectangle exactly (x -8.5…12.5, z -7.5…7.5).
-    block(this.terrain, "grass", 0x9eaa77, 2, -0.07, 0, 21, 0.06, 15);
+    // and matches the meadow around it.
+    block(this.terrain, "grass", 0xffffff, 2, -0.07, 0, 21.04, 0.06, 15.04).material = surfaceLambert("grass", 0xd5debc);
     for (let x = -8; x < 13; x++)
       for (let y = -7; y < 8; y++)
         if (y === 1 || x === 4)
           block(
             this.terrain,
-            "stone",
-            0xc7bda0,
+            "path",
+            0xc9c2b2,
             x,
             0.003,
             y,
@@ -969,7 +1028,7 @@ export class World {
     }
     batch(this.terrain, { castShadow: false });
     // The same country as the game's town, lighter for the title and website.
-    this.outskirts = new Outskirts({ x0: -8, y0: -7, x1: 12, y1: 7 }, { trees: 150, reach: 40, rocks: 30, reeds: 0, volcano: false, sectors: 4, clearing: 0.8 });
+    this.outskirts = new Outskirts({ x0: -8, y0: -7, x1: 12, y1: 7 }, { trees: 150, reach: 40, rocks: 30, reeds: 0, volcano: false, sectors: 2, clearing: 0.8 });
     this.terrain.add(this.outskirts.build());
     this.camera.position.set(21, 20, 26);
     this.controls.target.set(-3, 0, 0);
@@ -1056,13 +1115,13 @@ export class World {
       this.lastPlayer = null;
       const town = state.level === 0,
         volcano = state.level > 15;
-      this.scene.background.set(
-        town ? 0x112c32 : volcano ? 0x120909 : 0x03070a,
-      );
+      this.scene.background.set(town ? HAZE : volcano ? 0x120705 : 0x030507);
+      this.sky.visible = town;
+      caveUniforms.uCaveCold.value.set(...(volcano ? [1.0, 0.66, 0.54] : CAVE_SHADE.cold));
       this.scene.fog.color.copy(this.scene.background);
       caveUniforms.uCaveAmount.value = town ? 0 : 1;
       this.applyLevelLighting();
-      this.floor.material = this.floorSurface("stone", volcano ? 0xa77b62 : 0xc0c8c3);
+      this.applyFloorMaterials();
       this.water.visible = town;
       this.water.position.y = town ? -0.42 : -0.9;
       if (!town) this.outskirts = null;
@@ -1074,9 +1133,9 @@ export class World {
           (state.width - 1) / 2,
           -0.4,
           (state.height - 1) / 2,
-          state.width,
+          state.width - 0.02,
           0.45,
-          state.height,
+          state.height - 0.02,
         );
         // Town terrain is merged with castShadow off. The dungeon slab used to
         // recast a 57×20 box into the shadow map on every cutaway step.
@@ -1109,7 +1168,7 @@ export class World {
             !this.paths.has(`${t.x},${t.y}`) &&
             !stores.some((s) => Math.abs(s.x - t.x) <= 1 && Math.abs(s.y - t.y) <= 1),
         );
-        this.terrain.add(lawnDetails(lawn));
+        this.terrain.add(lawnDetails(lawn, this.quality === "cinematic" ? { density: 1.5 } : { density: 0.6, blades: 4 }));
       }
     }
     if (this.character !== state.character) {
@@ -1201,14 +1260,14 @@ export class World {
         const color = this.scratchColor
           .set(
             grass
-              ? 0xa0af80
+              ? 0xaebb86
               : state.level === 0
-                ? 0xb6b49c
-                : state.level > 15
-                  ? 0xc29b81
-                  : 0xb1c0ba,
+                ? 0xc9c2b2
+                : 0xc3c7c4,
           )
-          .multiplyScalar(0.82 + noise(t.x, t.y) * 0.23);
+          // Broad, soft patches: the stone runs on from tile to tile, so a
+          // brightness per tile would draw a chessboard over it.
+          .multiplyScalar(0.94 + 0.1 * Math.sin(t.x * 0.7 + t.y * 0.23) * Math.sin(t.y * 0.61 - t.x * 0.17));
         // Grass sits a hair above the stone so its 1 mm overlap onto a path never
         // fights the path for the same depth; neighbouring grass tiles
         // alternate by a hair for the same reason.
@@ -1288,6 +1347,8 @@ export class World {
               : 2.7;
         g.add(text);
       }
+      // Solid furniture blocks the lantern: chests, fountains, altars, statues.
+      g.userData.shade = SHADE[t.id];
       this.props.add(g);
       this.objects.set(key, { sig, mesh: g });
     }
@@ -1376,6 +1437,12 @@ export class World {
       if (fountain?.userData.drainStartedAt) this.draining.push(fountain);
     }
     this.walls.count = this.caps.count = this.wallCells.length;
+    if (isNew || this.fieldLayout !== `${this.wallLayout}:${floorHash}`) {
+      this.fieldLayout = `${this.wallLayout}:${floorHash}`;
+      this.field.setLevel(state, state.level !== 0);
+      this.wallView = null;
+      this.wallLayoutKey = null;
+    }
     this.syncMovers(state, old);
     if (isNew) this.markShadowUpdate();
     this.invalidate();
@@ -1434,14 +1501,14 @@ export class World {
     // Balanced keeps the sun over the map center so the shadow map does not
     // chase the hero every step. Cinematic still follows the player.
     if (this.quality === "cinematic") {
-      this.sun.position.set(state.x - 12, 24, state.y + 8);
+      this.sun.position.set(state.x, 0, state.y).addScaledVector(SUN, 34);
       this.sun.target.position.copy(target);
     } else {
       const cx = (state.width - 1) / 2;
       const cz = (state.height - 1) / 2;
-      this.sun.position.set(cx - 12, 24, cz + 8);
+      this.sun.position.set(cx, 0, cz).addScaledVector(SUN, 46);
       this.sun.target.position.set(cx, 0, cz);
-      const extent = Math.max(state.width, state.height) * 0.55 + 8;
+      const extent = 17;
       Object.assign(this.sun.shadow.camera, {
         left: -extent,
         right: extent,
@@ -1506,8 +1573,9 @@ export class World {
       if (!layoutChanged && this.wallHeightAt[i] === h) continue;
       this.wallHeightAt[i] = h;
       changed++;
-      this.scratchPosition.set(t.x, h / 2 - 0.01, t.y);
-      this.scratchScale.set(0.985, h, 0.985);
+      // Stand on the floor tile (its top is at -0.009) and end just under the cap.
+      this.scratchPosition.set(t.x, (h - 0.029) / 2, t.y);
+      this.scratchScale.set(1, h - 0.011, 1);
       this.scratchMatrix.compose(
         this.scratchPosition,
         this.identityQ,
@@ -1530,7 +1598,25 @@ export class World {
       mesh.instanceMatrix.needsUpdate = true;
       if (layoutChanged) mesh.computeBoundingSphere();
     }
-    if (layoutChanged) this.markShadowUpdate();
+    if (layoutChanged && town) this.markShadowUpdate();
+    if (!town) this.hangTorches();
+  }
+  hangTorches() {
+    const heights = new Map(this.wallCells.map((t, i) => [t.y * 128 + t.x, this.wallHeightAt[i]]));
+    this.field.placeTorches((cell) => heights.get(cell) ?? 0);
+  }
+  /* Everything that stands in the lantern's way: creatures and solid objects. */
+  shadowCasters() {
+    const casters = this.casters ||= [];
+    casters.length = 0;
+    for (const { mesh } of this.monsters.values()) {
+      const c = mesh.userData.creature;
+      casters.push({ x: mesh.position.x, z: mesh.position.z, r: Math.min(0.34, Math.max(0.17, (c?.height ?? 0.8) * 0.26)) });
+    }
+    for (const { mesh } of this.objects.values())
+      if (mesh.userData.shade) casters.push({ x: mesh.position.x, z: mesh.position.z, r: mesh.userData.shade });
+    const { x, z } = this.player.position;
+    return casters.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   }
   pick(e) {
     if (!this.state || !this.state.maze || this.state.over || this.lost)
@@ -1732,11 +1818,16 @@ export class World {
     // The lantern pool follows the hero; town is never darkened.
     caveUniforms.uCaveCenter.value.set(this.player.position.x, this.player.position.z);
     caveUniforms.uCaveAmount.value = this.state && this.state.level !== 0 ? 1 : 0;
-    if (this.quality === "cinematic" && this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    caveUniforms.uCaveTime.value = this.reduced ? 0 : this.tick;
+    if (this.field.active) this.field.update(this.renderer, this.player.position, this.shadowCasters(), this.reduced ? 0 : this.tick);
+    this.draw(dt);
     this.renderedFrames++;
     this.animating = false;
     this.scheduleFrame();
+  }
+  draw(dt = 0) {
+    if (this.quality === "cinematic" && this.composer) this.composer.render(dt);
+    else this.renderer.render(this.scene, this.camera);
   }
   /* Turn toward the creature's heading, then breathe, walk, lunge or flinch. */
   animateActor(mesh, walking, dt, now) {
@@ -1785,6 +1876,7 @@ export class World {
       this.aimGrid.removeFromParent();
       this.aimGrid = null;
     }
+    this.warmUp?.stop();
     this.releaseLostResources(true);
     destroy(this.scene);
     this.monsters.clear();

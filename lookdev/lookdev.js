@@ -3,7 +3,7 @@
 // URL params: ?set=creatures|items|heroes&scene=cave|town&cols=10&zoom=1&only=1,2,3
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { reflectionScene } from "../src/sky.js";
 import { creatureModel, creatureSpecies, animateCreature } from "../src/creatures.js";
 import { surfaceBasic, surface } from "../src/materials.js";
 import { lootModel, animateLoot } from "../src/loot.js";
@@ -27,7 +27,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(sceneKind === "town" ? 0x112c32 : 0x0b1821);
 const camera = new THREE.PerspectiveCamera(37, innerWidth / innerHeight, 0.1, 400);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = pmrem.fromScene(reflectionScene(sceneKind === "town" ? "town" : "cave"), 0.04).texture;
 scene.environmentIntensity = Number(params.get("env") || 0.55);
 scene.add(new THREE.HemisphereLight(0xc4e4eb, 0x32422c, Number(params.get("hemi") || 1.7)));
 if (sceneKind === "town") {
@@ -51,7 +51,7 @@ if (set === "heroes") items = ["Adventurer", "Wizard", "Rogue", "Elf", "Dwarf", 
 
 const rows = Math.ceil(items.length / cols);
 const width = cols * spacing, depth = rows * spacing;
-const floorMat = sceneKind === "town" ? surface("grass", 0xa0af80) : surfaceBasic("stone", 0xb1c0ba);
+const floorMat = sceneKind === "town" ? surface("grass", 0xffffff) : surfaceBasic("floor", 0xffffff);
 const floor = new THREE.Mesh(new THREE.BoxGeometry(width + 1, 0.18, depth + 1), floorMat);
 floor.position.set(0, -0.09, 0);
 scene.add(floor);

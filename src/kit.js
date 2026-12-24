@@ -22,7 +22,7 @@ export const P = {
   lowSphere: () => prim("lowSphere", () => new THREE.SphereGeometry(1, 10, 7)),
   gem: () => prim("gem", () => new THREE.OctahedronGeometry(1, 0)),
   facet: () => prim("facet", () => new THREE.IcosahedronGeometry(1, 0)),
-  capsule: () => prim("capsule", () => new THREE.CapsuleGeometry(0.5, 1, 5, 12)),
+  capsule: () => prim("capsule", () => new THREE.CapsuleGeometry(0.5, 1, 5, 14, 4)),
   lowCapsule: () => prim("lowCapsule", () => new THREE.CapsuleGeometry(0.5, 1, 2, 7)),
   cylinder: () => prim("cylinder", () => new THREE.CylinderGeometry(1, 1, 1, 16)),
   taper: () => prim("taper", () => new THREE.CylinderGeometry(0.55, 1, 1, 16)),
@@ -68,35 +68,105 @@ export function slab(key, points, depth = 0.04, bevel = 0.012) {
   });
 }
 
-// One material per finish, shared by every model.
-const rimShader = (material, rim, tint) => {
+/*
+ * Fine surface detail for sculpted models: a small tiling volume of noise
+ * (RGB = slope, A = value) sampled in model space, so hide, cloth and steel
+ * have pores, creases and wear at any distance without a texture per model.
+ */
+let grainVolume = null;
+function grainMap() {
+  if (grainVolume) return grainVolume;
+  const n = 32, value = new Float32Array(n * n * n);
+  const lattice = (period, seed) => {
+    const grid = new Float32Array(period ** 3).map((_, i) => hash(i * 1.37 + seed));
+    const at = (x, y, z) => grid[((z % period) * period + (y % period)) * period + (x % period)];
+    const ease = (t) => t * t * (3 - 2 * t);
+    return (x, y, z) => {
+      const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
+      const u = ease(x - X), v = ease(y - Y), w = ease(z - Z);
+      const mix = (a, b, t) => a + (b - a) * t;
+      return mix(
+        mix(mix(at(X, Y, Z), at(X + 1, Y, Z), u), mix(at(X, Y + 1, Z), at(X + 1, Y + 1, Z), u), v),
+        mix(mix(at(X, Y, Z + 1), at(X + 1, Y, Z + 1), u), mix(at(X, Y + 1, Z + 1), at(X + 1, Y + 1, Z + 1), u), v), w);
+    };
+  };
+  const coarse = lattice(8, 3), fine = lattice(16, 11);
+  for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++)
+    value[i] = coarse(x / 4, y / 4, z / 4) * 0.62 + fine(x / 2, y / 2, z / 2) * 0.38;
+  const data = new Uint8Array(n * n * n * 4);
+  const at = (x, y, z) => value[(((z + n) % n) * n + ((y + n) % n)) * n + ((x + n) % n)];
+  for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
+    data[i * 4] = 127.5 + (at(x + 1, y, z) - at(x - 1, y, z)) * 250;
+    data[i * 4 + 1] = 127.5 + (at(x, y + 1, z) - at(x, y - 1, z)) * 250;
+    data[i * 4 + 2] = 127.5 + (at(x, y, z + 1) - at(x, y, z - 1)) * 250;
+    data[i * 4 + 3] = value[i] * 255;
+  }
+  grainVolume = new THREE.Data3DTexture(data, n, n, n);
+  grainVolume.wrapS = grainVolume.wrapT = grainVolume.wrapR = THREE.RepeatWrapping;
+  grainVolume.magFilter = THREE.LinearFilter;
+  grainVolume.minFilter = THREE.LinearMipmapLinearFilter;
+  grainVolume.generateMipmaps = true;
+  grainVolume.unpackAlignment = 1;
+  grainVolume.needsUpdate = true;
+  return grainVolume;
+}
+export const releaseGrain = () => grainVolume?.dispose();
+
+/*
+ * One material per finish, shared by every model. `rim` is a faint edge light
+ * that keeps a silhouette off dark stone. `grain` is the detail: how often it
+ * repeats, how deep it cuts, and how much it mottles colour and wear.
+ */
+const detailed = (material, rim, tint, { repeat = [3, 3, 3], bump = 0, mottle = 0, wear = 0 } = {}) => {
+  const grain = bump || mottle || wear;
   material.onBeforeCompile = (shader) => {
+    if (grain) {
+      shader.uniforms.uGrain = { value: grainMap() };
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vGrain;\nvarying mat3 vGrainTurn;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGrain = position;\nvGrainTurn = normalMatrix;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vGrain;\nvarying mat3 vGrainTurn;\nuniform highp sampler3D uGrain;\nvec4 grainA; vec4 grainB;")
+        .replace("#include <map_fragment>", `#include <map_fragment>
+          grainA = texture(uGrain, vGrain * vec3(${repeat.map((n) => n.toFixed(2)).join(", ")}));
+          grainB = texture(uGrain, vGrain * vec3(${repeat.map((n) => (n * 3.7).toFixed(2)).join(", ")}) + 0.3);
+          diffuseColor.rgb *= 1.0 + ((grainA.a - 0.5) * 1.5 + (grainB.a - 0.5) * 0.9) * ${mottle.toFixed(2)};`)
+        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+          roughnessFactor = clamp(roughnessFactor + ((grainA.a - 0.5) + (grainB.a - 0.5)) * ${wear.toFixed(2)}, 0.05, 1.0);`)
+        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+          normal = normalize(normal - vGrainTurn * ((grainA.xyz - 0.5) + (grainB.xyz - 0.5) * 0.8) * ${bump.toFixed(2)});`);
+    }
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       `#include <emissivemap_fragment>
-      float kitRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6);
-      totalEmissiveRadiance += (vec3(${tint.join(",")}) * 0.55 + diffuseColor.rgb * 0.45) * kitRim * ${rim.toFixed(2)};`,
+      float kitRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.2);
+      totalEmissiveRadiance += (vec3(${tint.join(",")}) * 0.3 + diffuseColor.rgb * 0.7) * kitRim * ${rim.toFixed(2)};`,
     );
   };
-  material.customProgramCacheKey = () => `kit-rim-${rim}-${tint.join("-")}`;
+  material.customProgramCacheKey = () => `kit-${rim}-${tint.join("-")}-${repeat.join("-")}-${bump}-${mottle}-${wear}`;
   return material;
 };
 export const FINISH = {
-  skin: rimShader(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0.02 }), 0.55, [0.62, 0.78, 0.86]),
-  cloth: rimShader(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }), 0.45, [0.62, 0.78, 0.86]),
-  metal: rimShader(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.62 }), 0.4, [0.85, 0.9, 1.0]),
-  gloss: rimShader(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08 }), 0.4, [0.9, 0.95, 1.0]),
+  skin: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0 }), 0.2, [0.62, 0.78, 0.86],
+    { repeat: [4.2, 4.2, 4.2], bump: 0.75, mottle: 0.42, wear: 0.35 }),
+  cloth: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), 0.16, [0.62, 0.78, 0.86],
+    { repeat: [5.5, 1.7, 5.5], bump: 1.15, mottle: 0.4, wear: 0.15 }),
+  metal: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.88 }), 0.14, [0.85, 0.9, 1.0],
+    { repeat: [3.4, 3.4, 3.4], bump: 0.3, mottle: 0.35, wear: 0.6 }),
+  gloss: detailed(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.02, clearcoat: 0.8, clearcoatRoughness: 0.12 }), 0.18, [0.9, 0.95, 1.0],
+    { repeat: [4, 4, 4], bump: 0.28, mottle: 0.3, wear: 0.2 }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-  glass: rimShader(new THREE.MeshPhysicalMaterial({
+  glass: detailed(new THREE.MeshPhysicalMaterial({
     vertexColors: true, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.42,
     clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.DoubleSide,
-  }), 0.9, [0.85, 0.95, 1.0]),
-  crystal: rimShader(new THREE.MeshPhysicalMaterial({
-    vertexColors: true, flatShading: true, roughness: 0.06, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.02,
-    transparent: true, opacity: 0.86, specularIntensity: 1,
-  }), 0.9, [1.0, 1.0, 1.0]),
+  }), 0.6, [0.85, 0.95, 1.0]),
+  crystal: detailed(new THREE.MeshPhysicalMaterial({
+    vertexColors: true, flatShading: true, roughness: 0.05, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.02,
+    transparent: true, opacity: 0.88, specularIntensity: 1,
+  }), 0.6, [1.0, 1.0, 1.0]),
   ghost: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }),
-  membrane: rimShader(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), 0.6, [1.0, 0.75, 0.6]),
+  membrane: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide }), 0.35, [1.0, 0.75, 0.6],
+    { repeat: [5, 5, 5], bump: 0.7, mottle: 0.45 }),
 };
 for (const material of Object.values(FINISH)) material.userData.shared = true;
 // Caves fall into gloom away from the hero; figures keep more light than the
@@ -105,6 +175,17 @@ for (const material of Object.values(FINISH)) material.userData.shared = true;
 for (const [name, material] of Object.entries(FINISH))
   if (name !== "glow" && name !== "ghost") shadeInCaves(material, CAVE_SHADE.figure);
 export const ORDER = ["skin", "cloth", "metal", "gloss", "crystal", "membrane", "glow", "glass", "ghost"];
+
+/* Pigments, not poster paint: calm the saturation and keep whites off white. */
+const tone = { h: 0, s: 0, l: 0 };
+const VIVID = new Set(["glow", "ghost", "crystal", "glass"]);
+function natural(c, finish) {
+  if (VIVID.has(finish)) return c;
+  c.getHSL(tone, THREE.SRGBColorSpace);
+  const calm = finish === "metal" ? 0.92 : finish === "gloss" ? 0.85 : 0.7;
+  const top = finish === "metal" ? 0.86 : 0.74;
+  return c.setHSL(tone.h, tone.s * calm, Math.min(top, tone.l * (finish === "cloth" ? 0.86 : 0.93)), THREE.SRGBColorSpace);
+}
 
 const color = new THREE.Color();
 const euler = new THREE.Euler();
@@ -132,7 +213,7 @@ export class Sculpt {
     matrix.compose(new THREE.Vector3(...at), quat, new THREE.Vector3(...s));
     const g = geometry.index ? geometry.clone() : geometry.clone();
     g.applyMatrix4(matrix);
-    color.set(hex).multiplyScalar(shade);
+    natural(color.set(hex), finish).multiplyScalar(shade);
     const n = g.attributes.position.count;
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -155,7 +236,9 @@ export class Sculpt {
       }
       g.index.needsUpdate = true;
     }
-    this.pieces.push({ g, finish });
+    // Its shape as a rounded solid, for joining neighbours and shading creases.
+    const round = SOLID.get(geometry) ?? null;
+    this.pieces.push({ g, finish, solid: round && { ...round, inverse: matrix.clone().invert(), at: new THREE.Vector3(...at), radii: s.map(Math.abs) } });
     return this;
   }
   part(name, pivot = [0, 0, 0]) {
@@ -165,7 +248,8 @@ export class Sculpt {
     return child;
   }
   /* Bake into a Group: one merged mesh per finish, child sculpts as pivot groups. */
-  build({ gradient = [0, 1], shadeLow = 0.68 } = {}) {
+  build({ gradient = [0, 1], shadeLow = 0.68 } = {}, joined = false) {
+    if (!joined) joinPieces(this);
     const group = new THREE.Group();
     group.name = this.name;
     group.position.copy(this.pivot);
@@ -190,12 +274,105 @@ export class Sculpt {
       group.add(mesh);
     }
     for (const child of this.children) {
-      const built = child.build({ gradient, shadeLow });
+      const built = child.build({ gradient, shadeLow }, true);
       built.position.sub(this.pivot);
       group.add(built);
     }
     this.pieces.length = 0;
     return group;
+  }
+}
+
+/*
+ * Primitives as rounded solids. `waist` is the half-length of a capsule's
+ * straight middle; `r` the radius, both in the primitive's own units.
+ */
+const SOLID = new Map([
+  [P.sphere(), { r: 1, waist: 0 }], [P.lowSphere(), { r: 1, waist: 0 }],
+  [P.capsule(), { r: 0.5, waist: 0.5 }], [P.lowCapsule(), { r: 0.5, waist: 0.5 }],
+]);
+const local = new THREE.Vector3();
+/* Signed distance (approximate) from a point to a piece, in model units. */
+function distanceTo(solid, x, y, z) {
+  local.set(x, y, z).applyMatrix4(solid.inverse);
+  if (solid.waist) local.y = Math.sign(local.y) * Math.max(0, Math.abs(local.y) - solid.waist);
+  local.multiplyScalar(1 / solid.r);
+  const [a, b, c] = solid.radii;
+  const k0 = local.length();
+  if (k0 < 1e-4) return -Math.min(a, b, c) * solid.r;
+  const k1 = Math.hypot(local.x / a, local.y / b, local.z / c) / solid.r;
+  return (k0 * (k0 - 1)) / k1;
+}
+/*
+ * Turn a stack of separate primitives into one body: where flesh or cloth
+ * pieces meet, their skins are drawn out onto a common, smoothly blended
+ * surface, and every crease is darkened by what crowds it. Done once per
+ * model, so it costs nothing while playing.
+ */
+function joinPieces(root) {
+  const pieces = [];
+  (function gather(sculpt) {
+    pieces.push(...sculpt.pieces);
+    sculpt.children.forEach(gather);
+  })(root);
+  const solids = pieces.filter((p) => p.solid);
+  for (const p of solids) {
+    const [a, b, c] = p.solid.radii;
+    p.reach = Math.max(a, c, b * (1 + p.solid.waist)) * p.solid.r * (p.solid.waist ? 2 : 1);
+    p.least = Math.min(a, b, c) * p.solid.r;
+    p.soft = p.finish === "skin" || p.finish === "cloth";
+  }
+  const slope = new THREE.Vector3();
+  for (const piece of pieces) {
+    if (VIVID.has(piece.finish)) continue;
+    const position = piece.g.attributes.position, normal = piece.g.attributes.normal, tint = piece.g.attributes.color;
+    piece.g.computeBoundingSphere();
+    const { center, radius } = piece.g.boundingSphere;
+    const near = solids.filter((o) => o !== piece && !VIVID.has(o.finish) && o.solid.at.distanceTo(center) < radius + o.reach + 0.12);
+    if (!near.length) continue;
+    const kin = piece.solid && piece.soft ? near.filter((o) => o.soft && o.finish === piece.finish) : [];
+    for (let i = 0; i < position.count; i++) {
+      let x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      let nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
+      if (kin.length) {
+        const field = (px, py, pz) => {
+          let d = distanceTo(piece.solid, px, py, pz);
+          for (const o of kin) {
+            const k = Math.min(piece.least, o.least) * 0.55;
+            const e = distanceTo(o.solid, px, py, pz);
+            const h = Math.max(0, k - Math.abs(d - e)) / k;
+            d = Math.min(d, e) - h * h * k * 0.25;
+          }
+          return d;
+        };
+        const here = field(x, y, z);
+        // Only skin near a joint moves; what is buried stays buried.
+        if (here < -1e-5 && here > -piece.least * 0.3) {
+          const e = 0.002;
+          slope.set(field(x + e, y, z) - here, field(x, y + e, z) - here, field(x, y, z + e) - here);
+          if (slope.lengthSq() > 1e-12) {
+            slope.normalize();
+            x -= slope.x * here;
+            y -= slope.y * here;
+            z -= slope.z * here;
+            position.setXYZ(i, x, y, z);
+            slope.lerp(local.set(nx, ny, nz), 0.15).normalize();
+            normal.setXYZ(i, slope.x, slope.y, slope.z);
+            nx = slope.x; ny = slope.y; nz = slope.z;
+          }
+        }
+      }
+      let open = 1;
+      for (const [step, weight] of [[0.03, 0.34], [0.075, 0.26], [0.15, 0.18]]) {
+        let nearest = step;
+        for (const o of near) {
+          if (o.least < 0.012) continue; // eyelids and rivets don't cast gloom
+          nearest = Math.min(nearest, distanceTo(o.solid, x + nx * step, y + ny * step, z + nz * step));
+        }
+        open -= weight * Math.min(1, Math.max(0, 1 - nearest / step));
+      }
+      tint.setXYZ(i, tint.getX(i) * open, tint.getY(i) * open * (0.94 + 0.06 * open), tint.getZ(i) * open * (0.9 + 0.1 * open));
+    }
   }
 }
 

@@ -1828,3 +1828,11 @@ html[data-runtime="desktop"] .web-only { display: none !important; }
     padding: 16px 18px 22px;
   }
 }
+
+/* The title's daylight scene is bright: shade the side the words sit on. */
+@media (min-width: 1001px) {
+  body:not(.playing) .vignette {
+    background: linear-gradient(90deg, #0a1517d9 0%, #0a1517b3 26%, #0a151700 52%),
+      linear-gradient(0deg, #091215c7 0%, transparent 34%, transparent 72%, #08111680 100%);
+  }
+}
