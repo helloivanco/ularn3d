@@ -304,7 +304,7 @@ export class Outskirts {
       this.group.add(mesh);
     };
     const pineScale = (t) => 0.8 + t.r * 0.75 + Math.min(0.6, t.d * 0.012);
-    const broadScale = (t) => 0.75 + t.r * 0.6;
+    const broadScale = (t) => 1.05 + t.r * 0.75;
     const bark = new THREE.MeshLambertMaterial({ color: 0x5b4636 });
     const { pine: needles, broad: leaves } = foliageMaterials();
     const pine = pineCrown(), broad = broadCrown();

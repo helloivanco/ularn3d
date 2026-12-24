@@ -155,7 +155,7 @@ export function pineCrown() {
 /* Leaf sprays scattered over three lobes, lit as if the lobes were solid. */
 export function broadCrown() {
   const cards = new Cards();
-  const lobes = [[0, 1.55, 0, 0.72, 16], [0.42, 1.85, -0.2, 0.5, 9], [-0.36, 1.8, 0.28, 0.48, 9]];
+  const lobes = [[0, 1.5, 0, 0.82, 20], [0.5, 1.75, -0.24, 0.6, 12], [-0.44, 1.7, 0.34, 0.58, 12], [0.05, 2.2, 0.05, 0.55, 11]];
   let seed = 1;
   for (const [x, y, z, r, n] of lobes)
     for (let i = 0; i < n; i++, seed++) {
@@ -167,7 +167,7 @@ export function broadCrown() {
       const lean = unit(o[0] + (hash(seed) - 0.5) * 1.1, o[1] + 0.35, o[2] + (hash(seed + 50) - 0.5) * 1.1);
       const s = unit(lean[2], 0, -lean[0]);
       const u = [lean[1] * s[2] - lean[2] * s[1], lean[2] * s[0] - lean[0] * s[2], lean[0] * s[1] - lean[1] * s[0]];
-      const half = r * (0.68 + hash(seed + 9) * 0.2);
+      const half = r * (0.62 + hash(seed + 9) * 0.2);
       const corner = (a2, b2) => middle.map((m, k) => m + s[k] * a2 * half + u[k] * b2 * half);
       const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
       const shade = 0.52 + 0.42 * (0.5 + up * 0.5);

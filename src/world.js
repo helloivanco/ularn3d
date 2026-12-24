@@ -968,7 +968,8 @@ export class World {
   }
   preview() {
     // The lawn fills the outskirts' town rectangle exactly (x -8.5…12.5, z -7.5…7.5).
-    block(this.terrain, "grass", 0xaebb86, 2, -0.07, 0, 21.04, 0.06, 15.04);
+    // and matches the meadow around it.
+    block(this.terrain, "grass", 0xffffff, 2, -0.07, 0, 21.04, 0.06, 15.04).material = surfaceLambert("grass", 0xd5debc);
     for (let x = -8; x < 13; x++)
       for (let y = -7; y < 8; y++)
         if (y === 1 || x === 4)

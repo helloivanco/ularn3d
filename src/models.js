@@ -130,6 +130,19 @@ function hewn(g, kind, color, x, y, z, w, h, d, round = 0.03) {
     return solid.translate(0, 0, -(h - round * 2) / 2).rotateX(-Math.PI / 2);
   }), surface(kind, color), x, y, z);
 }
+/* A weathered lump of scanned rock. */
+function crag(g, color, x, y, z, w, h, d) {
+  return mesh(g, geometry("crag", () => {
+    const solid = new THREE.SphereGeometry(0.5, 14, 10), at = solid.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+      const k = 0.98 + 0.13 * Math.sin(px * 9 + py * 5) * Math.cos(pz * 8 - py * 4) + 0.07 * Math.sin(px * 17 - pz * 13 + py * 11);
+      at.setXYZ(i, px * k, py * k, pz * k);
+    }
+    solid.computeVertexNormals();
+    return solid;
+  }), surface("rock", color), x, y, z, w, h, d);
+}
 const IRON = { metalness: 0.85, roughness: 0.48 };
 const BRASS = { metalness: 0.95, roughness: 0.32 };
 export function tree(scale = 1) {
@@ -328,36 +341,19 @@ export function building(id) {
     return g;
   }
   if (id === 55) {
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const r = 0.64;
-      const rock = orb(
-        g,
-        0x463e3a,
-        Math.cos(a) * r,
-        0.24,
-        Math.sin(a) * r,
-        0.32,
-      );
-      rock.scale.y *= 1.8;
-    }
+    // A crater lip of heaped basalt around a pool of fire.
+    const heap = [[12, 0.66, 0.25, 0.46, 0.62], [8, 0.52, 0.1, 0.36, 0.3], [7, 0.84, 0.06, 0.4, 0.3]];
+    heap.forEach(([count, reach, y, wide, tall], ringIndex) => {
+      for (let i = 0; i < count; i++) {
+        const a = ((i + ringIndex * 0.5) / count) * Math.PI * 2, k = 0.85 + ((i * 37 + ringIndex * 11) % 10) * 0.035;
+        const rock = crag(g, 0x6e625c, Math.cos(a) * reach, y, Math.sin(a) * reach, wide * k, tall * k * k, wide * k);
+        rock.rotation.set(0.2 * Math.sin(i * 2.1), i * 1.9, 0.24 * Math.cos(i * 1.3));
+      }
+    });
     cylinder(g, 0xf1b447, 0, 0.04, 0, 0.52, 0.08, 24).material = mat(0xee872d, {
       emissive: 0xff5a16,
       emissiveIntensity: 2.5,
     });
-    for (let i = 0; i < 5; i++) {
-      const shard = cone(
-        g,
-        0x473c37,
-        Math.sin(i * 3) * 0.7,
-        0.3,
-        Math.cos(i * 3) * 0.7,
-        0.22,
-        0.8,
-        5,
-      );
-      shard.rotation.z = (i - 2) * 0.18;
-    }
     return g;
   }
   const stone = id === 69 ? 0xddd0a3 : id === 10 ? 0xb0c1b2 : 0xbbbaa5;
@@ -610,8 +606,8 @@ export function itemModel(tile) {
   if (id === 4) {
     g.userData.trapKind = "pit";
     // Deep well with cracked stone lip — reads as a hole, not a plate.
-    cylinder(g, 0x030608, 0, -0.12, 0, 0.3, 0.28, 8);
-    cylinder(g, 0x0c1416, 0, 0.01, 0, 0.38, 0.05, 8);
+    cylinder(g, 0x030608, 0, -0.12, 0, 0.3, 0.28, 28);
+    cylinder(g, 0x0c1416, 0, 0.01, 0, 0.38, 0.05, 28);
     const lip = ring(g, 0x8f7656, 0.44, 0.05);
     lip.name = "pit-rim";
     for (const [x, z, w, d] of [
@@ -668,7 +664,7 @@ export function itemModel(tile) {
     } else {
       // Recessed amber shaft with hanging cage and down chevron.
       box(g, 0x1a1612, 0, 0.02, 0, 0.9, 0.04, 0.9);
-      cylinder(g, 0x3a2e22, 0, -0.044, 0, 0.35, 0.18, 8); // shaft mouth stands just proud of the plate
+      cylinder(g, 0x3a2e22, 0, -0.044, 0, 0.35, 0.18, 28); // shaft mouth stands just proud of the plate
       box(g, 0x9a7a52, 0, 0.08, 0, 0.55, 0.06, 0.55);
       for (const a of [-0.38, 0.38]) {
         box(g, 0x6a5a42, a, 0.35, a, 0.07, 0.55, 0.07);

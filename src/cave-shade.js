@@ -135,7 +135,7 @@ vec3 scanNormal;
 float scanHeight;`;
 const scanColour = ({ scale, relief, macro, flat }) => `#include <map_fragment>
 {
-  vec3 face = normalize(vCaveNormal);
+  vec3 face = ${flat ? "vec3(0.0, 1.0, 0.0)" : "normalize(vCaveNormal)"};
   vec3 steep = abs(face);
   vec2 at; vec3 across;
   if (${flat ? "true" : "steep.y > 0.86"}) {
